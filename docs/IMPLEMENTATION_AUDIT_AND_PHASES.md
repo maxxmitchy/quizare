@@ -1003,3 +1003,42 @@ The separate Phase 12 document is the controlling execution tracker for its seve
 - Quality Gate on 340cc1c failed at TypeScript with three strict diagnostics: one discriminated-union narrowing issue in the integration test and two potentially undefined SQL RETURNING rows. The frontend production build reported the same backend type errors.
 - Corrected the test narrowing and explicitly checked both returned rows in e62bae8. The e62bae8 Quality Gate and Full CI jobs were superseded/cancelled by the next documentation correction before completion.
 - Current main is 561f3b3. Quality Gate run 50085058100 is queued; Full CI run 50085057989 has started. Backend initialization is in progress and browser tests are pending. Do not mark the new repository accepted until these checks finish.
+
+
+
+## Phase 12 execution update — attempt lifecycle, settlement ledgers and reconciliation observability (18 December 2026)
+
+**Implementation status:** PostgreSQL-only engineering boundaries added on `main`; production Firestore behaviour remains unchanged. Automated acceptance is pending the CI run triggered by these commits.
+
+### 1. Attempt lifecycle and result finalization
+
+- Added `PostgresAttemptStartRepository` against the existing `AttemptStartRepository` contract. It locks the quiz row, validates live/reward eligibility, persists the shuffled question order and immutable server-issued start/duration/deadline snapshot, and uses conflict-safe creation for retry safety.
+- Added `PostgresAttemptResultFinalizationRepository`. It locks and verifies the submitted attempt, reads only the protected SQL answer-key table, applies the shared deterministic `calculateAttemptScore` domain function, persists one result per attempt and updates the finalization marker in one transaction. Replays return the existing result rather than duplicate it.
+- Existing PostgreSQL answer-submission adapter remains the atomic answer boundary. Together, start, answer and result-finalization now have distinct repository contracts and PostgreSQL implementations.
+- Added real-PostgreSQL integration tests for fixed timing persistence, duplicate start, protected-key scoring, incomplete-key rejection path, idempotent finalization and result uniqueness.
+- These adapters are intentionally not injected into `attempts.ts` or the live finalization route. The Firestore repository and Firestore finalization orchestration remain authoritative. The PostgreSQL result-finalization slice does not yet reproduce every Firestore side effect (reward-qualifier reservation, FairPlay case creation, member progression and audit orchestration); those remain a separate orchestration/contract requirement before parity or cutover can be claimed.
+
+### 2. Reward payout and refund ledgers
+
+- Added migration 0013 tables for payout/refund aggregates, per-provider attempts, hashed idempotency keys, append-only financial events and reconciliation run summaries.
+- Added `RewardSettlementRepository` and `PostgresRewardSettlementRepository` for payout/refund reservation, exact idempotent replay, current-attempt ownership, explicit transition validation, provider reference persistence and event-key deduplication.
+- Refund reservation must match the current verified funding attempt, amount and NGN currency. A payout/refund in a conflicting active or terminal state blocks the opposite settlement. A completed refund transitions the funding aggregate to `REFUNDED`.
+- Provider network calls, private beneficiary information, provider webhook verification and route wiring are deliberately outside this repository. The SQL model does not yet include a relational reward-winner claim/beneficiary-verification aggregate; the caller must establish confirmed winner eligibility and verified destination before reserving a payout. Firestore reward payout/refund routes remain live authority and real-money paths remain disabled.
+- Added real-PostgreSQL integration coverage for payout/refund idempotency, valid/invalid state transitions, cross-ledger exclusion, current verified funding linkage, terminal state and event persistence.
+
+### 3. Reconciliation observability
+
+- Added `ReconciliationObservabilityRepository` and its PostgreSQL adapter to record bounded run lifecycle and aggregate-only operational snapshots.
+- Snapshot counters include submitted attempts without results, unresolved funding, expired funding leases, pending/reconciliation-required payouts and refunds, unknown provider attempts, deferred financial events and recent run outcomes. No account numbers, tokens or provider secrets are returned.
+- The existing live Firestore admin reconciliation routes and structured warning events remain unchanged. The new PostgreSQL observability adapter is not yet exposed through a live admin endpoint because PostgreSQL is not the production authority; do not describe this as live production monitoring.
+- Added real-PostgreSQL integration coverage for expired lease visibility, run completion, aggregate counters and stale/double completion rejection.
+
+### 4. Migration and source audit
+
+- Migration 0013 extends attempt lifecycle/finalization columns and adds settlement and reconciliation tables. Migrations 0001–0013 remain isolated engineering schema; the migration runner applies numbered files in order and retains checksum protection.
+- The data dictionary and relational model now distinguish paired repository boundaries, PostgreSQL-only adapters and Firestore-authoritative routes. In particular, the new payout/refund SQL ledgers are not confused with migration 0007's result-dispute records.
+- Remaining parity gaps are explicitly retained: full attempt-finalization side-effect orchestration; reward winner claim and private beneficiary verification; concrete provider adapter contracts and signed webhook/reversal handling; production reconciliation endpoint/alert delivery; and a complete Firestore collection census plus backfill/reconciliation evidence.
+
+### 5. Verification status
+
+The new real-PostgreSQL integration tests are registered in the backend test script and use only `QUIZARE_TEST_DATABASE_URL`; tests skip when that isolated database is not configured. They do not connect to or mutate `quizare-prod`. CI must prove typecheck, backend tests, migration application, PostgreSQL integration, emulator authorization and responsive Playwright outcomes before this slice is marked verified. No CI pass, production cutover, payment activation or full migration completion is claimed by this documentation update.
