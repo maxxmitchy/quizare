@@ -32,7 +32,7 @@ export class PostgresAttemptStartRepository implements AttemptStartRepository {
           ? JSON.parse(quiz.reward_challenge) as Record<string, unknown>
           : quiz.reward_challenge as Record<string, unknown>;
         if (reward?.status !== "LIVE" || reward?.fundingStatus !== "VERIFIED"
-          || !Number.isSafeInteger(reward?.endsAtMs) || input.startedAtMs > Number(reward.endsAtMs)) {
+          || !Number.isSafeInteger(reward?.endsAtMs) || input.startedAtMs >= Number(reward.endsAtMs)) {
           throw reject("This Reward Challenge is not accepting new attempts.", "REWARD_CHALLENGE_CLOSED");
         }
       }
