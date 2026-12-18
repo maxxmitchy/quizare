@@ -119,7 +119,9 @@ test("PostgreSQL payout and refund ledgers enforce idempotency, current-attempt 
     assert.equal(health.refundPending, 0);
     assert.equal(health.recentDeferredEvents, 0);
     const events = await pool.query("SELECT COUNT(*)::int AS count FROM reward_financial_events WHERE quiz_id=$1", [quizId]);
-    assert.equal(Number(events.rows[0]?.count), 4);
+    // This query is scoped to the payout quiz; its PENDING→PROCESSING and
+    // PROCESSING→PAID transitions produce exactly two immutable events.
+    assert.equal(Number(events.rows[0]?.count), 2);
     await assert.rejects(() => repository.reserveRefund({
       quizId, attemptId: `second-${refundAttemptId}`, idempotencyKeyHash: hash(`refund-second:${suffix}`),
       providerReference: null, amountMinor: 250_000, currency: "NGN", nowMs: nowMs + 7,
