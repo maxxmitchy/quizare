@@ -75,6 +75,7 @@ export const AuthModal: React.FC = () => {
     try {
       if (mode === 'signin') {
         await signInWithEmail(email.trim(), password);
+        setAuthModalOpen(false);
       } else if (mode === 'register') {
         if (name.trim().length < 2) {
           throw new Error('Please enter your full name (at least 2 characters).');
@@ -87,6 +88,7 @@ export const AuthModal: React.FC = () => {
           throw new Error('Enter a valid Nigerian mobile number, e.g. 08012345678 or +2348012345678.');
         }
         await registerWithEmail(name.trim(), email.trim(), password, phoneNumber);
+        setAuthModalOpen(false);
       } else {
         await requestPasswordReset(email.trim());
         setStatusInfo('Password reset link sent if an account matches that address.');
@@ -113,6 +115,7 @@ export const AuthModal: React.FC = () => {
     setSubmitting(true);
     try {
       await signInWithGoogle();
+      setAuthModalOpen(false);
     } catch (err) {
       const code = typeof err === 'object' && err !== null && 'code' in err ? String(err.code) : '';
       setStatusError(code === 'auth/user-disabled'
