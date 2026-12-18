@@ -15,7 +15,7 @@ test("PostgreSQL attempt finalization scores from protected keys and is idempote
   const attemptId = `finalize-attempt-${suffix}`;
   const uid = `finalize-user-${suffix}`;
   try {
-    for (const name of ["0004_quiz_attempts.sql","0005_results_publication.sql","0010_reward_funding_checkout.sql","0012_attempt_lifecycle_timing.sql","0013_attempt_and_reward_settlement_ledgers.sql","0014_attempt_finalization_side_effects.sql"]) {
+    for (const name of ["0004_quiz_attempts.sql","0005_results_publication.sql","0010_reward_funding_checkout.sql","0012_attempt_lifecycle_timing.sql","0013_attempt_and_reward_settlement_ledgers.sql","0014_attempt_finalization_side_effects.sql","0015_attempt_under_review_status.sql"]) {
       await pool.query(await readFile(new URL(`../../migrations/${name}`, import.meta.url), "utf8"));
     }
     const leaseConstraint = await pool.query(
@@ -66,12 +66,15 @@ test("PostgreSQL attempt finalization scores from protected keys and is idempote
       assert.equal(finalized.correctCount,1);
       assert.equal(finalized.incorrectCount,1);
       assert.equal(finalized.totalResponseMs,2700);
+      assert.equal(finalized.completionStatus,"UNDER_REVIEW");
     }
     const replay = await repository.finalize(command);
     assert.equal(replay.alreadyFinalized,true);
+    assert.equal(replay.completionStatus,"UNDER_REVIEW");
     assert.equal(replay.score,4);
-    const rows = await pool.query("SELECT COUNT(*)::int AS count FROM quiz_results WHERE attempt_id=$1",[attemptId]);
+    const rows = await pool.query("SELECT COUNT(*)::int AS count,MAX(completion_status) AS completion_status FROM quiz_results WHERE attempt_id=$1",[attemptId]);
     assert.equal(Number(rows.rows[0]?.count),1);
+    assert.equal(rows.rows[0]?.completion_status,"UNDER_REVIEW");
     const persisted = await pool.query("SELECT result_finalized_at_ms,score,correct_count FROM quiz_attempts WHERE id=$1",[attemptId]);
     assert.equal(Number(persisted.rows[0]?.score),4);
     assert.equal(Number(persisted.rows[0]?.correct_count),1);
