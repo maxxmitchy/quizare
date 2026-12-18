@@ -35,13 +35,24 @@ export const QuestionTaxonomyManager: React.FC = () => {
     finally { setLoading(false); }
   };
   useEffect(() => { void refresh(); }, []);
-  const byId = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
   const visibleNodes = useMemo(() => {
+    const eligible = nodes.filter((node) => includeInactive || node.active);
     const term = query.trim().toLowerCase();
-    return nodes.filter((node) => (includeInactive || node.active) && (!term ||
-      [node.name, node.id, node.description ?? "", node.level].some((value) => value.toLowerCase().includes(term))));
+    if (!term) return eligible;
+    const matching = new Set(eligible.filter((node) =>
+      [node.name, node.id, node.description ?? "", node.level].some((value) => value.toLowerCase().includes(term))
+    ).map((node) => node.id));
+    // Keep the full ancestry visible when a search matches a nested topic.
+    for (const node of eligible) {
+      if (!matching.has(node.id)) continue;
+      let parentId = node.parentId;
+      while (parentId) {
+        matching.add(parentId);
+        parentId = eligible.find((candidate) => candidate.id === parentId)?.parentId ?? null;
+      }
+    }
+    return eligible.filter((node) => matching.has(node.id));
   }, [nodes, query, includeInactive]);
-  const visibleIds = new Set(visibleNodes.map((node) => node.id));
   const childrenOf = (id: string) => visibleNodes.filter((node) => node.parentId === id).sort((a,b) => a.sortOrder-b.sortOrder || a.name.localeCompare(b.name));
   const roots = visibleNodes.filter((node) => node.level === "SUBJECT").sort((a,b) => a.sortOrder-b.sortOrder || a.name.localeCompare(b.name));
   const resetForm = () => { setEditingId(null); setLevel("SUBJECT"); setParentId(""); setName(""); setDescription(""); setSortOrder("0"); setShowForm(false); };
