@@ -15,7 +15,7 @@ const payoutTransitions: Record<SettlementStatus, SettlementStatus[]> = {
   REVERSED: ["RECONCILIATION_REQUIRED"],
   REFUNDED: [],
   REFUND_PENDING: [],
-  RECONCILIATION_REQUIRED: ["PROCESSING", "PAID", "FAILED", "REVERSED", "REFUNDED"],
+  RECONCILIATION_REQUIRED: ["PROCESSING", "PAID", "FAILED", "REVERSED"],
 };
 const refundTransitions: Record<SettlementStatus, SettlementStatus[]> = {
   PENDING: ["PROCESSING", "FAILED", "RECONCILIATION_REQUIRED"],
@@ -150,6 +150,19 @@ export class PostgresRewardSettlementRepository implements RewardSettlementRepos
       const current = await connection.query<Row>(
         `SELECT status,current_attempt_id FROM ${table} WHERE quiz_id=$1 FOR UPDATE`, [command.quizId],
       );
+      const priorEvent = await connection.query<{
+        quiz_id: string; subsystem: string; attempt_id: string; to_status: string;
+      }>(
+        "SELECT quiz_id,subsystem,attempt_id,to_status FROM reward_financial_events WHERE event_key_hash=$1",
+        [command.eventKeyHash],
+      );
+      const recordedEvent = priorEvent.rows[0];
+      if (recordedEvent && (recordedEvent.quiz_id !== command.quizId
+        || recordedEvent.subsystem !== (refund ? "REFUND" : "PAYOUT")
+        || recordedEvent.attempt_id !== command.attemptId
+        || recordedEvent.to_status !== command.nextStatus)) {
+        throw reject("The idempotency event key was already used for a different settlement transition.", "SETTLEMENT_EVENT_KEY_CONFLICT");
+      }
       const row = current.rows[0];
       if (!row || row.current_attempt_id !== command.attemptId) throw reject("Settlement attempt is no longer current.", "STALE_SETTLEMENT_ATTEMPT");
       if (row.status !== command.expectedStatus) {
@@ -161,7 +174,7 @@ export class PostgresRewardSettlementRepository implements RewardSettlementRepos
       }
       const attemptResult = await connection.query<{ status: string }>(
         `UPDATE ${attempts} SET status=$3,provider_reference=COALESCE($4,provider_reference),
-           outcome_code=$5,updated_at_ms=$6 WHERE quiz_id=$1 AND id=$2 AND status IN ('CREATED','PROCESSING','UNKNOWN')
+           outcome_code=$5,updated_at_ms=$6 WHERE quiz_id=$1 AND id=$2 AND status IN ('CREATED','PROCESSING','UNKNOWN','FAILED','REVERSED','RECONCILIATION_REQUIRED')
            RETURNING status`,
         [command.quizId, command.attemptId, command.nextStatus, command.providerReference, command.outcomeCode, command.nowMs],
       );
@@ -174,11 +187,14 @@ export class PostgresRewardSettlementRepository implements RewardSettlementRepos
         [command.quizId, command.attemptId, command.nextStatus, command.providerReference, command.nowMs],
       );
       if (refund && command.nextStatus === "REFUNDED") {
-        await connection.query(
+        const fundingUpdate = await connection.query(
           `UPDATE reward_funding SET status='REFUNDED',updated_at=now()
            WHERE quiz_id=$1 AND status='VERIFIED'`,
           [command.quizId],
         );
+        if (fundingUpdate.rowCount !== 1) {
+          throw reject("Verified funding could not be transitioned with the refund.", "REFUND_FUNDING_STATE_CONFLICT");
+        }
       }
       await connection.query(
         `INSERT INTO reward_financial_events
