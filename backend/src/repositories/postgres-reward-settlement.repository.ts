@@ -31,7 +31,7 @@ function assertReservation(command: ReserveSettlementCommand, refund: boolean): 
     || !Number.isSafeInteger(command.amountMinor) || command.amountMinor <= 0
     || command.currency !== "NGN" || !Number.isSafeInteger(command.nowMs) || command.nowMs < 1
     || (refund && (!command.originalFundingAttemptId || !command.originalProviderReference))
-    || (!refund && !command.winnerUserId)) {
+    || (!refund && (!command.winnerUserId || !command.beneficiaryUserId || command.winnerUserId !== command.beneficiaryUserId))) {
     throw reject("Settlement reservation is invalid.", "INVALID_SETTLEMENT_RESERVATION", 400);
   }
 }
@@ -58,14 +58,20 @@ export class PostgresRewardSettlementRepository implements RewardSettlementRepos
       if (!quiz.rows[0]) throw reject("Reward Challenge not found.", "REWARD_CHALLENGE_NOT_FOUND", 404);
       const priorAttempt = await connection.query<{
         id: string; quiz_id: string; status: SettlementStatus; amount_minor: number | string; currency: string;
+        winner_user_id: string | null; beneficiary_user_id: string | null;
       }>(
-        `SELECT id,quiz_id,status,amount_minor,currency FROM ${attempts} WHERE idempotency_key_hash=$1 FOR UPDATE`,
+        `SELECT a.id,a.quiz_id,a.status,a.amount_minor,a.currency,
+          ${refund ? "NULL::text" : "p.winner_user_id"} AS winner_user_id,
+          ${refund ? "NULL::text" : "p.beneficiary_user_id"} AS beneficiary_user_id
+         FROM ${attempts} a ${refund ? "" : "JOIN reward_payouts p ON p.quiz_id=a.quiz_id"}
+         WHERE a.idempotency_key_hash=$1 FOR UPDATE`,
         [command.idempotencyKeyHash],
       );
       if (priorAttempt.rows[0]) {
         const prior = priorAttempt.rows[0];
         if (prior.quiz_id !== command.quizId || Number(prior.amount_minor) !== command.amountMinor
-          || prior.currency.trim() !== command.currency) {
+          || prior.currency.trim() !== command.currency
+          || (!refund && (prior.winner_user_id !== command.winnerUserId || prior.beneficiary_user_id !== command.beneficiaryUserId))) {
           throw reject("The idempotency key is already bound to a different settlement.", "SETTLEMENT_IDEMPOTENCY_CONFLICT");
         }
         await connection.query("COMMIT");
@@ -121,13 +127,13 @@ export class PostgresRewardSettlementRepository implements RewardSettlementRepos
 
       await connection.query(
         `INSERT INTO ${table}
-          (quiz_id,${refund ? "original_funding_attempt_id,original_provider_reference," : "winner_user_id,"}
+          (quiz_id,${refund ? "original_funding_attempt_id,original_provider_reference," : "winner_user_id,beneficiary_user_id,"}
            amount_minor,currency,provider,status,current_attempt_id,provider_reference,created_at_ms,updated_at_ms)
-         VALUES ($1,${refund ? "$2,$3,$4,$5,'TRANSACTPAY','PENDING',$6,$7,$8,$8" : "$2,$3,$4,'TRANSACTPAY','PENDING',$5,$6,$7,$7"})
+         VALUES ($1,${refund ? "$2,$3,$4,$5,'TRANSACTPAY','PENDING',$6,$7,$8,$8" : "$2,$3,$4,$5,'TRANSACTPAY','PENDING',$6,$7,$8,$8"})
          ON CONFLICT (quiz_id) DO NOTHING`,
         refund
           ? [command.quizId, command.originalFundingAttemptId, command.originalProviderReference, command.amountMinor, command.currency, command.attemptId, command.providerReference, command.nowMs]
-          : [command.quizId, command.winnerUserId, command.amountMinor, command.currency, command.attemptId, command.providerReference, command.nowMs],
+          : [command.quizId, command.winnerUserId, command.beneficiaryUserId, command.amountMinor, command.currency, command.attemptId, command.providerReference, command.nowMs],
       );
       await connection.query(
         `INSERT INTO ${attempts}
