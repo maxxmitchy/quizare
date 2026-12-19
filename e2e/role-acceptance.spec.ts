@@ -66,30 +66,28 @@ async function signIn(page: Page, actor: Actor): Promise<void> {
   await page.getByLabel('Email Address').fill(actor.email);
   await page.getByLabel('Password').fill(actor.password);
   await page.getByRole('button', { name: 'Sign in with Email' }).click();
-  // Successful sign-in closes the dialog; a deliberately suspended actor
-  // remains in it and receives the expected account-restriction message.
-  // Treat those as two explicit outcomes instead of waiting for a close that
-  // must never happen for a disabled account.
-  // Scope this check to the sign-in dialog itself. Other dialogs elsewhere
-  // in the application must not be mistaken for an unresolved auth attempt.
-  const authDialog = page.getByRole('dialog').filter({ has: page.getByLabel('Email Address') });
+  // Observe the resulting authentication state, not dialog teardown. The
+  // account modal can be replaced during Firebase auth-state hydration, while
+  // the authenticated navigation is the durable success signal.
+  const authDialog = page.locator('[role="dialog"]').filter({ has: page.locator('#auth-email') });
   const authAlert = authDialog.getByRole('alert');
   await expect.poll(async () => {
-    if (!(await authDialog.isVisible())) return 'closed';
     const message = (await authAlert.textContent().catch(() => ''))?.toLowerCase() ?? '';
-    return message.includes('suspended') || message.includes('disabled') ? 'restricted' : 'pending';
-  }, { timeout: 20_000 }).not.toBe('pending');
-  if (await authDialog.isVisible()) {
+    if (message.includes('suspended') || message.includes('disabled')) return 'restricted';
+    if (isCompact) {
+      const menu = page.getByRole('button', { name: 'Open navigation menu' });
+      if (await menu.isVisible() && await menu.getAttribute('aria-expanded') !== 'true') {
+        await menu.click();
+      }
+    }
+    return await signOutButton.isVisible() ? 'authenticated' : 'pending';
+  }, { timeout: 30_000 }).not.toBe('pending');
+  const restrictionMessage = (await authAlert.textContent().catch(() => ''))?.toLowerCase() ?? '';
+  if (restrictionMessage.includes('suspended') || restrictionMessage.includes('disabled')) {
     await expect(authAlert).toContainText(/suspended|disabled/i);
     return;
   }
-  if (isCompact) {
-    await page.getByRole('button', { name: 'Open navigation menu' }).click();
-    await expect(page.getByRole('navigation', { name: 'Mobile navigation' })
-      .getByRole('button', { name: 'Sign out' })).toBeVisible({ timeout: 20_000 });
-  } else {
-    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible({ timeout: 20_000 });
-  }
+  await expect(signOutButton).toBeVisible({ timeout: 20_000 });
 }
 
 async function navigate(page: Page, view: 'Create' | 'Review' | 'Discover' | 'Rankings' | 'Admin & governance'): Promise<void> {
