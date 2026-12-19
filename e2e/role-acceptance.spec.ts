@@ -70,7 +70,9 @@ async function signIn(page: Page, actor: Actor): Promise<void> {
   // remains in it and receives the expected account-restriction message.
   // Treat those as two explicit outcomes instead of waiting for a close that
   // must never happen for a disabled account.
-  const authDialog = page.getByRole('dialog');
+  // Scope this check to the sign-in dialog itself. Other dialogs elsewhere
+  // in the application must not be mistaken for an unresolved auth attempt.
+  const authDialog = page.getByRole('dialog').filter({ has: page.getByLabel('Email Address') });
   const authAlert = authDialog.getByRole('alert');
   await expect.poll(async () => {
     if (!(await authDialog.isVisible())) return 'closed';
@@ -320,9 +322,12 @@ test('creator and reviewer complete publishing while platform moderation remains
     await expect(reviewerSession.page.getByRole('button', { name: /Users/ })).toHaveCount(0);
     await expect(reviewerSession.page.getByRole('button', { name: /Reward overview/ })).toHaveCount(0);
     await expect(reviewerSession.page.getByRole('heading', { name: 'Canonical question operations' })).toBeVisible();
-    await expect(reviewerSession.page.getByText(masterQuestionStem, { exact: true })).toBeVisible();
-    await reviewerSession.page.getByRole('button', { name: 'Open review', exact: true }).first().click();
-    await expect(reviewerSession.page.getByRole('heading', { name: masterQuestionStem })).toBeVisible();
+    // Parallel viewport runs share the emulator. Select the review row by
+    // this test's unique stem instead of opening whichever stale row sorts first.
+    const masterQuestionRow = reviewerSession.page.locator('article').filter({ hasText: masterQuestionStem });
+    await expect(masterQuestionRow).toHaveCount(1);
+    await masterQuestionRow.getByRole('button', { name: 'Open review', exact: true }).click();
+    await expect(reviewerSession.page.getByRole('heading', { name: masterQuestionStem, exact: true })).toBeVisible();
     await reviewerSession.page.getByLabel('Select option A').check();
     await reviewerSession.page.getByLabel('Independent review note').fill('Verified factual accuracy, clarity and source provenance.');
     reviewerSession.page.once('dialog', (dialog) => void dialog.accept());
