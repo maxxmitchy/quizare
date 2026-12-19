@@ -156,6 +156,11 @@ export type QuizCreationInput = Omit<Quiz, 'id' | 'registeredCount' | 'reviewerA
   rewardChallenge?: Pick<RewardChallengeSummary, 'amountMinor' | 'currency' | 'winnerRule' | 'endsAtMs'> | null;
 };
 
+export interface QuizSponsor {
+  name: string;
+  websiteUrl?: string;
+}
+
 export interface Quiz {
   id: string;
   /** Missing on legacy documents; consumers must interpret it as STANDARD. */
@@ -191,6 +196,8 @@ export interface Quiz {
   prizeSplit: PrizeSplit;
   scoringConfig: ScoringConfig;
   tags: string[];
+  /** Optional challenge-specific sponsor acknowledgements, shown on the public details page. */
+  sponsors?: QuizSponsor[];
   /** Published Learn lesson IDs explicitly linked by the quiz creator. */
   /** Published course IDs explicitly linked by the quiz creator. */
   learningCourseIds?: string[];
