@@ -260,7 +260,7 @@ describe("Reward financial controls", () => {
   it("prepares one deterministic payout only after winner, funding and beneficiary verification", () => {
     const input = {
       quizId: "quiz_123", claimId: "quiz_123", claim: claim(), fundingStatus: "VERIFIED",
-      provider: "PAYSTACK" as const, providerRecipientReference: "recipient_12345678", beneficiaryVerified: true,
+      provider: "PAYSTACK" as const, providerRecipientReference: "recipient_12345678", beneficiaryVerified: true, beneficiaryUserId: "winner_123",
     };
     const result = prepareRewardPayout(input);
     assert.equal(result.ok, true);
@@ -271,6 +271,8 @@ describe("Reward financial controls", () => {
     }
     assert.equal(prepareRewardPayout({ ...input, fundingStatus: "PENDING" }).ok, false);
     assert.equal(prepareRewardPayout({ ...input, beneficiaryVerified: false }).ok, false);
+    assert.equal(prepareRewardPayout({ ...input, beneficiaryUserId: "different_user" }).ok, false);
+    assert.equal(prepareRewardPayout({ ...input, beneficiaryUserId: "" }).ok, false);
     assert.equal(prepareRewardPayout({ ...input, claim: claim({ status: "RESERVED" }) }).ok, false);
   });
 
