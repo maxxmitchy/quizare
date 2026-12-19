@@ -23,7 +23,7 @@ test("PostgreSQL payout and refund ledgers enforce idempotency, current-attempt 
   const nowMs = 1_800_000_000_000;
   const repository = new PostgresRewardSettlementRepository(pool as unknown as SqlPool);
   try {
-    for (const name of ["0004_quiz_attempts.sql","0010_reward_funding_checkout.sql","0013_attempt_and_reward_settlement_ledgers.sql"]) {
+    for (const name of ["0004_quiz_attempts.sql","0010_reward_funding_checkout.sql","0013_attempt_and_reward_settlement_ledgers.sql","0016_reward_payout_beneficiary_identity.sql"]) {
       await pool.query(await readFile(new URL(`../../migrations/${name}`, import.meta.url), "utf8"));
     }
     const leaseConstraint = await pool.query(
@@ -61,14 +61,31 @@ test("PostgreSQL payout and refund ledgers enforce idempotency, current-attempt 
 
     const payout = await repository.reservePayout({
       quizId, attemptId: payoutAttemptId, idempotencyKeyHash: hash(`payout:${suffix}`),
-      providerReference: null, amountMinor: 250_000, currency: "NGN", nowMs, winnerUserId: "winner-uid",
+      providerReference: null, amountMinor: 250_000, currency: "NGN", nowMs, winnerUserId: "winner-uid", beneficiaryUserId: "winner-uid",
     });
     assert.deepEqual(payout, { reused: false, status: "PENDING" });
+    const beneficiary = await pool.query("SELECT winner_user_id,beneficiary_user_id FROM reward_payouts WHERE quiz_id=$1", [quizId]);
+    assert.equal(beneficiary.rows[0]?.winner_user_id, "winner-uid");
+    assert.equal(beneficiary.rows[0]?.beneficiary_user_id, "winner-uid");
+    await assert.rejects(() => repository.reservePayout({
+      quizId, attemptId: `mismatch-${payoutAttemptId}`, idempotencyKeyHash: hash(`mismatch:${suffix}`),
+      providerReference: null, amountMinor: 250_000, currency: "NGN", nowMs, winnerUserId: "winner-uid", beneficiaryUserId: "different-user",
+    }), (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "INVALID_SETTLEMENT_RESERVATION"));
+    await assert.rejects(() => repository.reservePayout({
+      quizId, attemptId: `missing-beneficiary-${payoutAttemptId}`, idempotencyKeyHash: hash(`missing-beneficiary:${suffix}`),
+      providerReference: null, amountMinor: 250_000, currency: "NGN", nowMs, winnerUserId: "winner-uid",
+    }), (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "INVALID_SETTLEMENT_RESERVATION"));
     const replay = await repository.reservePayout({
       quizId, attemptId: `different-${payoutAttemptId}`, idempotencyKeyHash: hash(`payout:${suffix}`),
       providerReference: null, amountMinor: 250_000, currency: "NGN", nowMs, winnerUserId: "winner-uid",
     });
     assert.equal(replay.reused, true);
+    await assert.rejects(() => repository.reservePayout({
+      quizId, attemptId: `identity-replay-${payoutAttemptId}`, idempotencyKeyHash: hash(`payout:${suffix}`),
+      providerReference: null, amountMinor: 250_000, currency: "NGN", nowMs,
+      winnerUserId: "different-winner", beneficiaryUserId: "different-winner",
+    }), (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "SETTLEMENT_IDEMPOTENCY_CONFLICT"));
+    await assert.rejects(() => pool.query("UPDATE reward_payouts SET beneficiary_user_id='different-user' WHERE quiz_id=$1", [quizId]));
     await assert.rejects(() => repository.transitionPayout({
       quizId, attemptId: payoutAttemptId, expectedStatus: "PENDING", nextStatus: "PAID",
       providerReference: "paid-ref", outcomeCode: null, nowMs: nowMs + 1, eventKeyHash: hash(`bad:${suffix}`),
