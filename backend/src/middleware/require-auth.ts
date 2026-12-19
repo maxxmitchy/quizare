@@ -53,7 +53,7 @@ export const createRequireAuth = (verifyToken: TokenVerifier = defaultVerifier, 
     next();
   };
 
-export const requireAuth = createRequireAuth();
+export const requireAuth: RequestHandler = createRequireAuth();
 export const createOptionalAuth = (verifyToken: TokenVerifier = defaultVerifier, enforceActiveAccount = true): RequestHandler =>
   async (req, res, next) => {
     const authorization = req.header("authorization");
@@ -91,4 +91,4 @@ export const createOptionalAuth = (verifyToken: TokenVerifier = defaultVerifier,
     next();
   };
 
-export const optionalAuth = createOptionalAuth();
+export const optionalAuth: RequestHandler = createOptionalAuth();
