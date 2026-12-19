@@ -15,6 +15,7 @@ import { canCreateOrActivateRewardChallenges } from "../domain/reward-challenges
 import { isLearningLessonId } from "../domain/learning.js";
 import { getPublishedCourse } from "../domain/curriculum.js";
 import { readInBatches } from "../domain/firestore-queries.js";
+import { buildSponsorLogoKey, createR2PresignedUrl, deleteR2Object, getR2PublicUrl, isSponsorLogoKeyForId, LEARN_IMAGE_TYPES, MAX_LEARN_IMAGE_BYTES, readR2Config, R2_UPLOAD_URL_TTL_SECONDS, verifyR2Object } from "../domain/r2-storage.js";
 
 export const quizzesRouter = Router();
 quizzesRouter.use(requireAuth, requireVerifiedEmail);
@@ -978,6 +979,111 @@ quizzesRouter.post("/:quizId/register", asyncRoute(async (req, res) => {
     ...result,
     message: result.alreadyRegistered ? "You are already registered for this competition." : "Your free registration is confirmed.",
   });
+}));
+
+
+const sponsorClean = (value: unknown, max: number) => typeof value === "string" ? value.trim().slice(0, max) : "";
+function sponsorStorageConfig() {
+  try { return readR2Config(); }
+  catch { throw Object.assign(new Error("Sponsor logo storage is not configured correctly."), { status: 503, code: "SPONSOR_STORAGE_UNAVAILABLE" }); }
+}
+
+// Sponsor logo uploads use short-lived, owner-bound tickets. R2 stores image bytes;
+// Firestore remains authoritative for the sponsor records and challenge association.
+quizzesRouter.post("/:quizId/sponsors/upload-url", asyncRoute(async (req, res) => {
+  const user = actor(req), quizId = String(req.params.quizId ?? "");
+  const quizRef = adminDb.collection("quizzes").doc(quizId), quizSnap = await quizRef.get();
+  if (!quizSnap.exists) return fail(res, 404, "QUIZ_NOT_FOUND", "Challenge not found.");
+  if (quizSnap.data()?.creatorId !== user.uid && !user.isAdmin) return fail(res, 403, "SPONSOR_FORBIDDEN", "Only the challenge creator can manage its sponsors.");
+  const config = sponsorStorageConfig();
+  if (!config) return fail(res, 503, "SPONSOR_STORAGE_UNAVAILABLE", "Sponsor logo storage is not configured.");
+  const contentType = sponsorClean(req.body?.contentType, 80).toLowerCase();
+  const fileName = sponsorClean(req.body?.fileName, 180).replace(/[\\/]/g, "_");
+  const sizeBytes = req.body?.sizeBytes;
+  if (!LEARN_IMAGE_TYPES.has(contentType) || !Number.isSafeInteger(sizeBytes) || Number(sizeBytes) < 1 || Number(sizeBytes) > MAX_LEARN_IMAGE_BYTES || !fileName) return fail(res, 400, "INVALID_SPONSOR_LOGO", "Choose a JPEG, PNG, WebP or GIF image up to 10 MB.");
+  const assetId = randomUUID(), storagePath = buildSponsorLogoKey(user.uid, assetId);
+  const signed = createR2PresignedUrl("PUT", storagePath, config, { contentType, expiresIn: R2_UPLOAD_URL_TTL_SECONDS });
+  const now = Date.now();
+  await adminDb.collection("sponsor_logo_uploads").doc(assetId).create({ assetId, uid: user.uid, quizId, storagePath, contentType, sizeBytes: Number(sizeBytes), fileName, status: "PENDING", createdAtMs: now, expiresAtMs: now + R2_UPLOAD_URL_TTL_SECONDS * 1000 });
+  return res.status(201).json({ upload: { assetId, storagePath, uploadUrl: signed.url, headers: signed.headers, expiresAtMs: now + R2_UPLOAD_URL_TTL_SECONDS * 1000 } });
+}));
+
+quizzesRouter.post("/:quizId/sponsors/:assetId/complete", asyncRoute(async (req, res) => {
+  const user = actor(req), quizId = String(req.params.quizId ?? ""), assetId = String(req.params.assetId ?? "");
+  if (!/^[a-f0-9-]{36}$/i.test(assetId)) return fail(res, 404, "SPONSOR_UPLOAD_NOT_FOUND", "Sponsor upload not found.");
+  const ticketRef = adminDb.collection("sponsor_logo_uploads").doc(assetId), ticketSnap = await ticketRef.get();
+  if (!ticketSnap.exists || ticketSnap.data()?.uid !== user.uid || ticketSnap.data()?.quizId !== quizId) return fail(res, 404, "SPONSOR_UPLOAD_NOT_FOUND", "Sponsor upload not found.");
+  const ticket = ticketSnap.data()!;
+  if (ticket.status !== "PENDING" || Number(ticket.expiresAtMs) < Date.now()) return fail(res, 409, "SPONSOR_UPLOAD_EXPIRED", "This upload expired. Please upload the logo again.");
+  const quizRef = adminDb.collection("quizzes").doc(quizId), quizSnap = await quizRef.get();
+  if (!quizSnap.exists || (quizSnap.data()?.creatorId !== user.uid && !user.isAdmin)) return fail(res, 403, "SPONSOR_FORBIDDEN", "Only the challenge creator can manage its sponsors.");
+  const config = sponsorStorageConfig();
+  if (!config || !isSponsorLogoKeyForId(String(ticket.storagePath), assetId)) return fail(res, 503, "SPONSOR_STORAGE_UNAVAILABLE", "Sponsor logo storage is unavailable.");
+  const verified = await verifyR2Object(String(ticket.storagePath), config);
+  if (!verified || verified.sizeBytes !== ticket.sizeBytes || verified.contentType !== ticket.contentType) {
+    await deleteR2Object(String(ticket.storagePath), config).catch(() => {});
+    await ticketRef.update({ status: "REJECTED", updatedAtMs: Date.now() });
+    return fail(res, 422, "INVALID_SPONSOR_LOGO", "The uploaded file is not a valid supported image.");
+  }
+  await ticketRef.update({ status: "COMPLETE", completedAtMs: Date.now() });
+  return res.status(201).json({ asset: { assetId, storagePath: String(ticket.storagePath), logoUrl: getR2PublicUrl(String(ticket.storagePath), config), provider: "R2", contentType: verified.contentType, sizeBytes: verified.sizeBytes } });
+}));
+
+quizzesRouter.delete("/:quizId/sponsors/:assetId/upload", asyncRoute(async (req, res) => {
+  const user = actor(req), quizId = String(req.params.quizId ?? ""), assetId = String(req.params.assetId ?? "");
+  if (!/^[a-f0-9-]{36}$/i.test(assetId)) return fail(res, 404, "SPONSOR_UPLOAD_NOT_FOUND", "Sponsor upload not found.");
+  const quizRef = adminDb.collection("quizzes").doc(quizId), ticketRef = adminDb.collection("sponsor_logo_uploads").doc(assetId);
+  const result = await adminDb.runTransaction(async (tx) => {
+    const [quizSnap, ticketSnap] = await Promise.all([tx.get(quizRef), tx.get(ticketRef)]);
+    if (!quizSnap.exists || (quizSnap.data()?.creatorId !== user.uid && !user.isAdmin) || !ticketSnap.exists || ticketSnap.data()?.uid !== user.uid || ticketSnap.data()?.quizId !== quizId) throw Object.assign(new Error("Sponsor upload not found."), { status: 404, code: "SPONSOR_UPLOAD_NOT_FOUND" });
+    const sponsors = Array.isArray(quizSnap.data()?.sponsors) ? quizSnap.data()!.sponsors as Array<Record<string, unknown>> : [];
+    if (sponsors.some((sponsor) => sponsor.logoAssetId === assetId)) throw Object.assign(new Error("Remove the sponsor from the challenge and save before deleting its logo."), { status: 409, code: "SPONSOR_LOGO_IN_USE" });
+    tx.update(ticketRef, { status: "CANCELLED", updatedAtMs: Date.now() });
+    return String(ticketSnap.data()?.storagePath ?? "");
+  });
+  const config = sponsorStorageConfig();
+  if (config && isSponsorLogoKeyForId(result, assetId)) await deleteR2Object(result, config).catch(() => {});
+  return res.status(204).send();
+}));
+
+quizzesRouter.put("/:quizId/sponsors", asyncRoute(async (req, res) => {
+  const user = actor(req), quizId = String(req.params.quizId ?? ""), raw = req.body?.sponsors;
+  if (!Array.isArray(raw) || raw.length > 10) return fail(res, 400, "INVALID_SPONSORS", "Add no more than 10 sponsors.");
+  const sponsors: Array<{ id: string; name: string; websiteUrl: string; logoUrl: string; logoAssetId: string; logoStoragePath: string; logoProvider: "R2" }> = [];
+  for (const item of raw) {
+    if (!isRecord(item)) return fail(res, 400, "INVALID_SPONSORS", "Each sponsor needs a name, website and uploaded logo.");
+    const id = sponsorClean(item.id, 80), name = sponsorClean(item.name, 80), websiteUrl = sponsorClean(item.websiteUrl, 2048), logoUrl = sponsorClean(item.logoUrl, 2048), logoAssetId = sponsorClean(item.logoAssetId, 80), logoStoragePath = sponsorClean(item.logoStoragePath, 300);
+    let parsed: URL | null = null; try { parsed = new URL(websiteUrl); } catch { /* invalid */ }
+    const storageConfig = sponsorStorageConfig();
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(id) || name.length < 2 || !parsed || parsed.protocol !== "https:" || parsed.username || parsed.password || !/^[a-f0-9-]{36}$/i.test(logoAssetId) || !isSponsorLogoKeyForId(logoStoragePath, logoAssetId) || item.logoProvider !== "R2" || !storageConfig || logoUrl !== getR2PublicUrl(logoStoragePath, storageConfig)) return fail(res, 400, "INVALID_SPONSORS", "Each sponsor needs a valid name, HTTPS website and verified logo.");
+    sponsors.push({ id, name, websiteUrl, logoUrl, logoAssetId, logoStoragePath, logoProvider: "R2" });
+  }
+  const quizRef = adminDb.collection("quizzes").doc(quizId);
+  const result = await adminDb.runTransaction(async (tx) => {
+    const snap = await tx.get(quizRef);
+    if (!snap.exists) throw Object.assign(new Error("Challenge not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
+    const quiz = snap.data()!;
+    if (quiz.creatorId !== user.uid && !user.isAdmin) throw Object.assign(new Error("Only the challenge creator can manage its sponsors."), { status: 403, code: "SPONSOR_FORBIDDEN" });
+    const oldSponsors = Array.isArray(quiz.sponsors) ? quiz.sponsors : [];
+    const oldIds = new Set(oldSponsors.map((s: Record<string, unknown>) => String(s.logoAssetId ?? "")));
+    const newIds = new Set(sponsors.map((s) => s.logoAssetId));
+    const added = sponsors.filter((s) => !oldIds.has(s.logoAssetId));
+    if (added.length) {
+      const refs = added.map((s) => adminDb.collection("sponsor_logo_uploads").doc(s.logoAssetId));
+      const tickets = await Promise.all(refs.map((ref) => tx.get(ref)));
+      if (tickets.some((ticket, index) => !ticket.exists || ticket.data()?.uid !== user.uid || ticket.data()?.quizId !== quizId || ticket.data()?.status !== "COMPLETE" || ticket.data()?.storagePath !== added[index]!.logoStoragePath)) throw Object.assign(new Error("A sponsor logo upload is missing or has not been verified."), { status: 422, code: "SPONSOR_LOGO_NOT_VERIFIED" });
+    }
+    const now = Date.now();
+    tx.update(quizRef, { sponsors, updatedAtMs: now, updatedAt: FieldValue.serverTimestamp() });
+    tx.create(adminDb.collection("audit_logs").doc(), { actorId: user.uid, actorName: user.displayName, action: "QUIZ_SPONSORS_UPDATED", targetId: quizId, summary: `Updated sponsor list (${sponsors.length} sponsors).`, createdAt: FieldValue.serverTimestamp() });
+    return { sponsors, removedLogoAssetIds: oldSponsors.map((s: Record<string, unknown>) => String(s.logoAssetId ?? "")).filter((id: string) => id && !newIds.has(id)) };
+  });
+  const config = sponsorStorageConfig();
+  if (config) await Promise.all(result.removedLogoAssetIds.map(async (id) => {
+    const ticket = await adminDb.collection("sponsor_logo_uploads").doc(id).get();
+    if (ticket.exists && ticket.data()?.uid === user.uid) await deleteR2Object(String(ticket.data()?.storagePath ?? ""), config).catch(() => {});
+  }));
+  return res.json({ sponsors: result.sponsors, message: "Challenge sponsors updated." });
 }));
 
 quizzesRouter.get("/:quizId", asyncRoute(async (req, res) => {

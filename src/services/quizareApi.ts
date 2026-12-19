@@ -714,6 +714,29 @@ export async function createQuizThroughApi(params: {
   });
 }
 
+export interface SponsorLogoUpload {
+  assetId: string; storagePath: string; uploadUrl: string; headers: Record<string, string>; expiresAtMs: number;
+}
+export async function uploadChallengeSponsorLogo(quizId: string, file: File): Promise<{ id: string; logoAssetId: string; logoStoragePath: string; logoUrl: string; logoProvider: 'R2' }> {
+  const allowed = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+  if (!allowed.has(file.type) || file.size < 1 || file.size > 10 * 1024 * 1024) throw new Error('Choose a JPEG, PNG, WebP or GIF logo no larger than 10 MB.');
+  const ticket = await apiRequest<{ upload: SponsorLogoUpload }>(`/v1/quizzes/${encodeURIComponent(quizId)}/sponsors/upload-url`, {
+    method: 'POST', body: JSON.stringify({ contentType: file.type, fileName: file.name, sizeBytes: file.size }),
+  });
+  const uploaded = await fetch(ticket.upload.uploadUrl, { method: 'PUT', headers: ticket.upload.headers, body: file });
+  if (!uploaded.ok) throw new Error('The sponsor logo could not be uploaded. Please try again.');
+  const completed = await apiRequest<{ asset: { assetId: string; storagePath: string; logoUrl: string; provider: 'R2' } }>(
+    `/v1/quizzes/${encodeURIComponent(quizId)}/sponsors/${encodeURIComponent(ticket.upload.assetId)}/complete`, { method: 'POST', body: '{}' },
+  );
+  return { id: crypto.randomUUID(), logoAssetId: completed.asset.assetId, logoStoragePath: completed.asset.storagePath, logoUrl: completed.asset.logoUrl, logoProvider: 'R2' };
+}
+export async function discardChallengeSponsorLogo(quizId: string, assetId: string): Promise<void> {
+  await apiRequest(`/v1/quizzes/${encodeURIComponent(quizId)}/sponsors/${encodeURIComponent(assetId)}/upload`, { method: 'DELETE' });
+}
+export async function saveChallengeSponsors(quizId: string, sponsors: Array<{ id: string; name: string; websiteUrl: string; logoUrl: string; logoAssetId: string; logoStoragePath: string; logoProvider: 'R2' }>): Promise<void> {
+  await apiRequest(`/v1/quizzes/${encodeURIComponent(quizId)}/sponsors`, { method: 'PUT', body: JSON.stringify({ sponsors }) });
+}
+
 export async function updateQuizLearningLinks(params: { quizId: string; expectedRevision: number; learningCourseIds: string[]; learningLessonIds: string[]; learningTopicIds?: string[] }): Promise<{ message: string; learningCourseIds: string[]; learningLessonIds: string[]; learningTopicIds: string[] }> {
   return apiRequest("/v1/quizzes/" + encodeURIComponent(params.quizId) + "/learning-links", { method: "PATCH", body: JSON.stringify({ expectedRevision: params.expectedRevision, learningCourseIds: params.learningCourseIds, learningLessonIds: params.learningLessonIds, learningTopicIds: params.learningTopicIds ?? [] }) });
 }

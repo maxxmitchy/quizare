@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   buildLearnAssetKey,
+  buildSponsorLogoKey,
+  isSponsorLogoKeyForId,
   createR2PresignedUrl,
   getR2PublicUrl,
   isLearnAssetKeyForId,
@@ -50,6 +52,17 @@ test("Learn object keys are scoped to a valid user and immutable asset ID", () =
   assert.equal(isLearnAssetKeyForId(key, "22222222-2222-4222-8222-222222222222"), false);
   assert.throws(() => buildLearnAssetKey("../other-user", assetId), /identity/);
   assert.throws(() => buildLearnAssetKey("user_123", "not-an-id"), /identity/);
+});
+
+
+test("sponsor logo keys are isolated by creator and sponsor asset ID", () => {
+  const key = buildSponsorLogoKey("creator_123", assetId);
+  assert.equal(key, "sponsor-logos/creator_123/" + assetId);
+  assert.equal(isSponsorLogoKeyForId(key, assetId), true);
+  assert.equal(isSponsorLogoKeyForId(key, "22222222-2222-4222-8222-222222222222"), false);
+  const signed = createR2PresignedUrl("PUT", key, config, { contentType: "image/png" });
+  assert.equal(new URL(signed.url).pathname, "/" + key);
+  assert.throws(() => buildSponsorLogoKey("../other", assetId), /identity/);
 });
 
 test("R2 upload URLs are short-lived, content-type bound and cannot overwrite an existing object", () => {

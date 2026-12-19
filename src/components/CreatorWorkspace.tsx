@@ -11,6 +11,7 @@ import { useQuizare } from '../services/QuizareContext';
 import type { ChallengeType, DifficultyLevel, QuizAnswerKey, QuizQuestionPublic, QuizVisibility } from '../types/domain';
 import { ApiRequestError, fetchQuizQuestionSet, submitCategoryProposal, submitQuizForReview, updateQuizQuestionChanges, updateQuizLearningLinks, createRewardFundingCheckout, verifyRewardFundingAttempt } from '../services/quizareApi';
 import { QuestionBankPanel } from './QuestionBankPanel';
+import { SponsorManagerPanel } from './SponsorManagerPanel';
 import { MasterQuestionPicker } from './MasterQuestionPicker';
 import type { ApiMasterQuestion } from '../services/quizareApi';
 import { parseQuestionCsv, QUESTION_AI_PROMPT } from '../domain/questionCsv';
@@ -56,21 +57,21 @@ export const CreatorWorkspace: React.FC = () => {
     setAuthModalOpen, navigate, showToast, refreshMyQuizWorkspace, refreshEligibleMembers,
   } = useQuizare();
 
-  const [tab, setTab] = useState<'pipeline' | 'wizard' | 'store'>(() => {
+  const [tab, setTab] = useState<'pipeline' | 'wizard' | 'store' | 'sponsors'>(() => {
     const value = new URLSearchParams(window.location.search).get('tab');
-    return value === 'question-store' ? 'store' : value === 'pipeline' ? 'pipeline' : 'wizard';
+    return value === 'question-store' ? 'store' : value === 'pipeline' ? 'pipeline' : value === 'sponsors' ? 'sponsors' : 'wizard';
   });
-  const changeTab = (next: 'pipeline' | 'wizard' | 'store') => {
+  const changeTab = (next: 'pipeline' | 'wizard' | 'store' | 'sponsors') => {
     setTab(next);
     const url = new URL(window.location.href);
     if (next === 'wizard') url.searchParams.delete('tab');
-    else url.searchParams.set('tab', next === 'store' ? 'question-store' : 'pipeline');
+    else url.searchParams.set('tab', next === 'store' ? 'question-store' : next);
     window.history.pushState({ quizare: true }, '', url.pathname + url.search + url.hash);
   };
   useEffect(() => {
     const syncTabFromUrl = () => {
       const value = new URLSearchParams(window.location.search).get('tab');
-      setTab(value === 'question-store' ? 'store' : value === 'pipeline' ? 'pipeline' : 'wizard');
+      setTab(value === 'question-store' ? 'store' : value === 'pipeline' ? 'pipeline' : value === 'sponsors' ? 'sponsors' : 'wizard');
     };
     window.addEventListener('popstate', syncTabFromUrl);
     return () => window.removeEventListener('popstate', syncTabFromUrl);
@@ -127,7 +128,6 @@ export const CreatorWorkspace: React.FC = () => {
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [sponsorLines, setSponsorLines] = useState('');
   const [learningCatalog, setLearningCatalog] = useState<LearningCatalog | null>(null);
   const [learningLessons, setLearningLessons] = useState<LearningLesson[]>([]);
   const [learningTaxonomy, setLearningTaxonomy] = useState<LearningTaxonomyNode[]>([]);
@@ -747,10 +747,6 @@ export const CreatorWorkspace: React.FC = () => {
           } } : {}),
           scoringConfig: { pointsPerCorrect, negativeMarking: 0, tieBreakerRule: 'FASTEST_TOTAL_TIME' },
           tags: [finalCategoryName.toLowerCase().split(' ')[0]],
-          sponsors: sponsorLines.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
-            const [name, websiteUrl] = line.split('|').map((part) => part.trim());
-            return { name: name ?? '', ...(websiteUrl ? { websiteUrl } : {}) };
-          }),
           learningCourseIds,
           learningLessonIds,
           learningTopicIds,
@@ -764,7 +760,6 @@ export const CreatorWorkspace: React.FC = () => {
         setWizardStep(1);
         setTitle('');
         setDescription('');
-        setSponsorLines('');
         setLearningCourseIds([]);
         setLearningLessonIds([]);
         setLearningTopicIds([]);
@@ -906,10 +901,11 @@ export const CreatorWorkspace: React.FC = () => {
             <p className={editingQuizId ? 'mt-2 max-w-xl text-[12px] leading-[1.55] text-neutral-500 sm:text-sm sm:leading-6 dark:text-neutral-400' : 'mt-1 max-w-xl text-[10px] leading-4 text-neutral-500 dark:text-neutral-400'}>Create quizzes, manage challenges and reuse reviewed questions.</p>
             {!editingQuizId && currentUser?.roles.includes('ADMIN') && <button type="button" onClick={() => navigate('learn-studio')} className="mt-1.5 inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[var(--quizare-accent-strong)]/50 px-2.5 text-[10px] font-semibold text-[var(--quizare-accent-deep)] dark:border-[var(--quizare-accent-ink)]/30 dark:text-[var(--quizare-accent-ink)]"><BookOpen className="h-3.5 w-3.5"/>Open Learn Studio</button>}
           </div>
-          {!editingQuizId && <nav aria-label="Creator workspace sections" className="quizare-workspace-tabs grid w-full grid-cols-3 gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-sm">
+          {!editingQuizId && <nav aria-label="Creator workspace sections" className="quizare-workspace-tabs grid w-full grid-cols-2 gap-1 sm:grid-cols-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-sm">
             <button type="button" onClick={() => { setEditingQuizId(null); changeTab('wizard'); }} className={`min-w-0 rounded-lg px-2 py-2.5 text-center text-[11px] font-semibold transition sm:px-4 sm:text-xs ${tab === 'wizard' ? 'bg-[var(--quizare-brand-ink)] text-white shadow-sm dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]' : 'text-neutral-500 hover:bg-[var(--color-surface-soft)]'}`}>Create</button>
             <button type="button" onClick={() => { setEditingQuizId(null); changeTab('pipeline'); }} className={`min-w-0 rounded-lg px-2 py-2.5 text-center text-[11px] font-semibold transition sm:px-4 sm:text-xs ${tab === 'pipeline' ? 'bg-[var(--quizare-brand-ink)] text-white shadow-sm dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]' : 'text-neutral-500 hover:bg-[var(--color-surface-soft)]'}`}>My challenges <span className="ml-1 opacity-70">{myQuizzes.length}</span></button>
             <button type="button" onClick={() => changeTab('store')} className={`min-w-0 rounded-lg px-2 py-2.5 text-center text-[11px] font-semibold transition sm:px-4 sm:text-xs ${tab === 'store' ? 'bg-[var(--quizare-brand-ink)] text-white shadow-sm dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]' : 'text-neutral-500 hover:bg-[var(--color-surface-soft)]'}`}>Question Store</button>
+            <button type="button" onClick={() => changeTab('sponsors')} className={`min-w-0 rounded-lg px-2 py-2.5 text-center text-[11px] font-semibold transition sm:px-4 sm:text-xs ${tab === 'sponsors' ? 'bg-[var(--quizare-brand-ink)] text-white shadow-sm dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]' : 'text-neutral-500 hover:bg-[var(--color-surface-soft)]'}`}>Sponsors</button>
           </nav>}
         </header>
 
@@ -940,7 +936,9 @@ export const CreatorWorkspace: React.FC = () => {
           </section>
         )}
 
-        {tab === 'store' ? (
+        {tab === 'sponsors' ? (
+          <SponsorManagerPanel quizzes={myQuizzes} onSaved={async () => { await refreshMyQuizWorkspace(); }} showToast={showToast} />
+        ) : tab === 'store' ? (
           <QuestionBankPanel categories={categories} isModerator={currentUser.roles.some((role) => role === 'MODERATOR' || role === 'ADMIN')} onImport={importBankQuestion} onAddMasterQuestions={addMasterQuestions} masterSelectedCount={questions.filter((item) => item.sourceMasterQuestionId).length} remainingCapacity={200 - questions.length} showToast={showToast} />
         ) : tab === 'pipeline' ? (
           <section className="space-y-3 sm:space-y-4">
@@ -1334,12 +1332,6 @@ export const CreatorWorkspace: React.FC = () => {
                   <label className={labelClass}><span className="flex items-center gap-2"><BookOpen className="h-4 w-4 text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]" /> Independent reviewer</span><select className={inputClass} value={reviewerId} onChange={(event) => setReviewerId(event.target.value)}><option value="">{eligibleReviewersLoading ? 'Loading eligible reviewers…' : eligibleReviewers.length ? 'Select an independent reviewer' : 'No eligible reviewers found'}</option>{eligibleReviewers.map((user) => <option key={user.uid} value={user.uid}>{user.displayName} (@{user.handle})</option>)}</select><span className="mt-1 block text-[11px] font-normal text-neutral-400">Reviews question accuracy, clarity, and source references.</span>{eligibleReviewersError && <span role="alert" className="mt-1 block text-[11px] text-amber-700 dark:text-amber-300">{eligibleReviewersError} <button type="button" className="font-semibold underline" onClick={() => setEligibleReviewerReload((value) => value + 1)}>Retry</button></span>}</label>
                 </div>
                 <div className="mt-6 rounded-xl border border-[var(--quizare-success-soft)] bg-[var(--quizare-success-surface)] p-4 dark:border-[var(--quizare-success-strong)]/30 dark:bg-[var(--quizare-success-strong)]/10"><div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[var(--quizare-success-strong)] dark:text-[var(--quizare-success-text)]" /><div><p className="text-xs font-semibold text-[var(--quizare-success-strong)] dark:text-[var(--quizare-success-text)]">Independent approval is required</p><p className="mt-1 text-xs leading-relaxed text-[var(--quizare-success-muted)] dark:text-neutral-400">Your challenge is submitted to its appointed independent reviewer. Approval opens registration for standard challenges; Reward Challenges also require verified funding.</p></div></div></div>
-                <section aria-labelledby="challenge-sponsors-title" className="mt-6 rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] sm:p-5">
-                  <p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">OPTIONAL · PARTNERS</p>
-                  <h3 id="challenge-sponsors-title" className="mt-1 text-sm font-semibold text-[var(--quizare-brand-ink)] dark:text-white">Recognise this challenge’s sponsors</h3>
-                  <p className="mt-1 text-[11px] leading-5 text-neutral-500">Add up to 10 sponsors, one per line. Use <code>Name</code> or <code>Name | https://website.example</code>. These names appear on the challenge details page.</p>
-                  <textarea value={sponsorLines} onChange={(event) => setSponsorLines(event.target.value)} rows={3} maxLength={3000} placeholder={'Example Health Ltd | https://example.com\nProfessional Association'} className="mt-3 min-h-[88px] w-full rounded-xl border border-neutral-200 bg-transparent px-3 py-2.5 text-xs outline-none focus:border-[var(--quizare-accent-strong)] dark:border-white/15" />
-                </section>
                 <StepFooter nextLabel="Review challenge" />
               </>}
  

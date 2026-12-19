@@ -244,9 +244,12 @@ export const QuizDetailsView: React.FC = () => {
             <h2 id="challenge-sponsors-heading" className="mt-1 text-base font-semibold text-[var(--quizare-brand-ink)] dark:text-white">Challenge sponsors</h2>
             {Array.isArray(quiz.sponsors) && quiz.sponsors.length > 0 ? (
               <ul className="mt-3 flex flex-wrap gap-2">
-                {quiz.sponsors.map((sponsor, index) => (
-                  <li key={`${sponsor.name}-${index}`} className="rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm font-semibold text-[var(--quizare-brand-ink)] dark:border-white/10 dark:bg-white/[0.03] dark:text-white">
-                    {sponsor.websiteUrl ? <a href={sponsor.websiteUrl} target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:underline">{sponsor.name}<span className="sr-only"> (opens sponsor website in a new tab)</span></a> : sponsor.name}
+                {quiz.sponsors.map((sponsor) => (
+                  <li key={sponsor.id} className="flex min-w-[150px] items-center gap-3 rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm font-semibold text-[var(--quizare-brand-ink)] dark:border-white/10 dark:bg-white/[0.03] dark:text-white">
+                    <a href={sponsor.websiteUrl} target="_blank" rel="noopener noreferrer" className="flex min-w-0 items-center gap-3 underline-offset-4 hover:underline">
+                      <img src={sponsor.logoUrl} alt={`${sponsor.name} logo`} loading="lazy" className="h-10 w-14 shrink-0 rounded-md bg-white object-contain p-1" />
+                      <span className="min-w-0 truncate">{sponsor.name}<span className="sr-only"> (opens sponsor website in a new tab)</span></span>
+                    </a>
                   </li>
                 ))}
               </ul>

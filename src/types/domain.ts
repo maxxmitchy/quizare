@@ -157,8 +157,13 @@ export type QuizCreationInput = Omit<Quiz, 'id' | 'registeredCount' | 'reviewerA
 };
 
 export interface QuizSponsor {
+  id: string;
   name: string;
-  websiteUrl?: string;
+  websiteUrl: string;
+  logoUrl: string;
+  logoAssetId: string;
+  logoStoragePath: string;
+  logoProvider: 'R2';
 }
 
 export interface Quiz {

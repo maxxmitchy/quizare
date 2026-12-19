@@ -90,14 +90,21 @@ function signingKey(secret: string, date: string): Buffer {
 }
 
 export function buildLearnAssetKey(uid: string, assetId: string): string {
-  if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid) || !/^[a-f0-9-]{36}$/i.test(assetId)) {
-    throw new Error("Invalid Learn asset identity.");
-  }
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid) || !/^[a-f0-9-]{36}$/i.test(assetId)) throw new Error("Invalid Learn asset identity.");
   return "learn-assets/" + uid + "/" + assetId;
 }
 
+export function buildSponsorLogoKey(uid: string, assetId: string): string {
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid) || !/^[a-f0-9-]{36}$/i.test(assetId)) throw new Error("Invalid sponsor logo identity.");
+  return "sponsor-logos/" + uid + "/" + assetId;
+}
+
 function assertLearnAssetKey(key: string): void {
-  if (!/^learn-assets\/[A-Za-z0-9_-]{1,128}\/[a-f0-9-]{36}$/i.test(key)) throw new Error("Invalid Learn asset key.");
+  if (!/^(?:learn-assets|sponsor-logos)\/[A-Za-z0-9_-]{1,128}\/[a-f0-9-]{36}$/i.test(key)) throw new Error("Invalid managed image key.");
+}
+
+export function isSponsorLogoKeyForId(key: string, assetId: string): boolean {
+  return /^sponsor-logos\/[A-Za-z0-9_-]{1,128}\/[a-f0-9-]{36}$/i.test(key) && /^[a-f0-9-]{36}$/i.test(assetId) && key.toLowerCase().endsWith("/" + assetId.toLowerCase());
 }
 
 export function isLearnAssetKeyForId(key: string, assetId: string): boolean {
