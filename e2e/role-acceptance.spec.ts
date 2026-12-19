@@ -71,23 +71,21 @@ async function signIn(page: Page, actor: Actor): Promise<void> {
   // the authenticated navigation is the durable success signal.
   const authDialog = page.locator('[role="dialog"]').filter({ has: page.locator('#auth-email') });
   const authAlert = authDialog.getByRole('alert');
+  // The account-name control is the stable post-auth signal on every viewport.
+  // Sign-out lives in responsive navigation and may be hidden until its menu
+  // opens, so it must not be used to decide whether authentication completed.
+  const authenticatedAccount = page.getByRole('button', { name: actor.displayName, exact: true });
   await expect.poll(async () => {
     const message = (await authAlert.textContent().catch(() => ''))?.toLowerCase() ?? '';
     if (message.includes('suspended') || message.includes('disabled')) return 'restricted';
-    if (isCompact) {
-      const menu = page.getByRole('button', { name: 'Open navigation menu' });
-      if (await menu.isVisible() && await menu.getAttribute('aria-expanded') !== 'true') {
-        await menu.click();
-      }
-    }
-    return await signOutButton.isVisible() ? 'authenticated' : 'pending';
+    return await authenticatedAccount.isVisible() ? 'authenticated' : 'pending';
   }, { timeout: 30_000 }).not.toBe('pending');
   const restrictionMessage = (await authAlert.textContent().catch(() => ''))?.toLowerCase() ?? '';
   if (restrictionMessage.includes('suspended') || restrictionMessage.includes('disabled')) {
     await expect(authAlert).toContainText(/suspended|disabled/i);
     return;
   }
-  await expect(signOutButton).toBeVisible({ timeout: 20_000 });
+  await expect(authenticatedAccount).toBeVisible({ timeout: 20_000 });
 }
 
 async function navigate(page: Page, view: 'Create' | 'Review' | 'Discover' | 'Rankings' | 'Admin & governance'): Promise<void> {
