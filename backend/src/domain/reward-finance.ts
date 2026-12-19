@@ -307,6 +307,7 @@ export function prepareRewardPayout(input: {
   provider: RewardMoneyProvider;
   providerRecipientReference: string;
   beneficiaryVerified: boolean;
+  beneficiaryUserId: string;
 }): RewardFinanceResult<RewardPayoutLedgerRecord> {
   if (!validId(input.quizId) || !validId(input.claimId)) return failure("INVALID_PAYOUT_REFERENCE", "A valid challenge and claim reference are required.");
   if (input.claim.quizId !== input.quizId || input.claim.status !== "CONFIRMED"
@@ -315,6 +316,9 @@ export function prepareRewardPayout(input: {
   }
   if (input.fundingStatus !== "VERIFIED") return failure("REWARD_NOT_FUNDED", "Verified full reward funding is required before payout.");
   if (!input.beneficiaryVerified) return failure("BENEFICIARY_NOT_VERIFIED", "The winner's payout beneficiary must be verified before payout.");
+  if (!validId(input.beneficiaryUserId) || input.beneficiaryUserId !== input.claim.confirmedWinnerUserId) {
+    return failure("PAYOUT_BENEFICIARY_WINNER_MISMATCH", "The verified payout beneficiary must belong to the confirmed winner.");
+  }
   const recipientReference = input.providerRecipientReference.trim();
   if (recipientReference.length < 8 || recipientReference.length > 128) return failure("INVALID_PAYOUT_BENEFICIARY", "Use a verified provider recipient reference, not raw bank details.");
   if (!validAmount(input.claim.amountMinor) || !validCurrency(input.claim.currency)) return failure("INVALID_PAYOUT_AMOUNT", "The reward amount and currency are invalid.");
