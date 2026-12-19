@@ -40,6 +40,24 @@ describe("trusted quiz lifecycle domain", () => {
     assert.equal(computeEnforcedRegistrationDeadline(Number.NaN, cutoff), 0);
   });
 
+  it("validates and persists optional challenge sponsors with HTTPS-only links", () => {
+    const valid = validateCreateQuizInput({ ...validInput(), sponsors: [
+      { name: "Health Partner", websiteUrl: "https://partner.example" },
+      { name: "Professional Association" },
+    ] });
+    assert.equal(valid.ok, true);
+    if (valid.ok) {
+      const created = createQuizDocument(valid.value, { uid: "creator-1", displayName: "Creator" }, Date.now());
+      assert.deepEqual(created.quiz.sponsors, [
+        { name: "Health Partner", websiteUrl: "https://partner.example" },
+        { name: "Professional Association" },
+      ]);
+    }
+    assert.equal(validateCreateQuizInput({ ...validInput(), sponsors: [{ name: "Bad Link", websiteUrl: "http://partner.example" }] }).ok, false);
+    assert.equal(validateCreateQuizInput({ ...validInput(), sponsors: Array.from({ length: 11 }, (_, i) => ({ name: `Sponsor ${i}` })) }).ok, false);
+    assert.equal(validateCreateQuizInput({ ...validInput(), sponsors: [{ name: "x" }] }).ok, false);
+  });
+
   it("accepts explicit unique challenge topic links and rejects malformed or duplicate topic IDs", () => {
     const valid = validateCreateQuizInput({ ...validInput(), learningTopicIds: ["biology-genetics", "biology-cells"] });
     assert.equal(valid.ok, true);
