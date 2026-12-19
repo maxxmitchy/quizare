@@ -17,7 +17,7 @@ const migrationNames = [
   "0015_attempt_under_review_status.sql",
 ];
 
-test("PostgreSQL reward claims retain concurrent candidates, select earliest ordinal, freeze review and count exactly once", { skip: !databaseUrl }, async () => {
+test("PostgreSQL reward claims promote the earliest accepted ordinal deterministically, freeze review and count exactly once", { skip: !databaseUrl }, async () => {
   const pool = new Pool({ connectionString: databaseUrl, max: 8 });
   const suffix = randomUUID().replace(/-/g, "");
   const quizId = `reward-claim-quiz-${suffix}`;
@@ -84,16 +84,25 @@ test("PostgreSQL reward claims retain concurrent candidates, select earliest ord
       finalizedAtMs: 1_800_000_001_000 + attempt.ordinal,
     });
 
-    // The later accepted submission is intentionally finalized concurrently
-    // with the earlier one. The quiz row lock serializes writes, while the
-    // shared domain rule must still promote ordinal 1 if ordinal 2 commits first.
-    const [laterResult, firstResult] = await Promise.all([
-      finalize(attempts[0]!),
-      finalize(attempts[1]!),
-    ]);
+    // Force the later accepted ordinal to become provisional first. This
+    // makes the promotion path deterministic instead of relying on Promise.all
+    // scheduling or PostgreSQL lock acquisition order.
+    const laterResult = await finalize(attempts[0]!);
     assert.equal(laterResult.correctCount, 1);
-    assert.equal(firstResult.correctCount, 1);
+    const initialClaim = await pool.query(
+      "SELECT status,provisional_winner_attempt_id,provisional_winner_user_id,provisional_winner_ordinal,candidate_count FROM reward_challenge_claims WHERE quiz_id=$1",
+      [quizId],
+    );
+    assert.equal(initialClaim.rows[0]?.status, "RESERVED");
+    assert.equal(initialClaim.rows[0]?.provisional_winner_attempt_id, attempts[0]!.id);
+    assert.equal(initialClaim.rows[0]?.provisional_winner_user_id, attempts[0]!.userId);
+    assert.equal(Number(initialClaim.rows[0]?.provisional_winner_ordinal), 2);
+    assert.equal(Number(initialClaim.rows[0]?.candidate_count), 1);
 
+    // Finalizing ordinal 1 after ordinal 2 must promote the earlier accepted
+    // candidate while retaining both relational candidate records.
+    const firstResult = await finalize(attempts[1]!);
+    assert.equal(firstResult.correctCount, 1);
     const reserved = await pool.query(
       "SELECT status,provisional_winner_attempt_id,provisional_winner_user_id,provisional_winner_ordinal,candidate_count FROM reward_challenge_claims WHERE quiz_id=$1",
       [quizId],
