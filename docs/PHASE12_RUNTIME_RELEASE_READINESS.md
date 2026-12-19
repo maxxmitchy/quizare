@@ -291,3 +291,15 @@ This update extends the engineering inventory; it does not change the seven exte
 ### PostgreSQL reconciliation report — 18 December 2026
 
 The aggregate-only reconciliation snapshot now has a read-only operator entry point: from `backend/`, run `npm run ops:postgres-reconciliation` with `QUIZARE_TEST_DATABASE_URL` or `DATABASE_URL` pointing to a database explicitly named test, staging, migration or sandbox. The command refuses production-like names, reports a 24-hour backlog/run snapshot and does not mutate financial records. This is isolated engineering visibility, not a production PostgreSQL endpoint; Firestore remains the live operations authority.
+
+
+
+### Phase 12 attempt-finalization parity and reward-claim integration coverage — 19 December 2026
+
+- Migration 0014 adds isolated PostgreSQL persistence for attempt audit events, FairPlay cases, member attempt progression, reward claims and reward candidates. Migration 0015 expands the result completion-status constraint to include `UNDER_REVIEW`.
+- PostgreSQL finalization now writes the audit event, focus-loss FairPlay case, member progression and reward candidate/claim changes in the same transaction as the result. Replay returns the committed result before side effects, preventing duplicate writes.
+- Reward-claim integration coverage now exercises competing perfect-score candidates, accepted-ordinal winner selection, claim freezing at `AWAITING_REVIEW`, retained candidate history and exactly-once counters across concurrent finalization replays. It uses synthetic records and the isolated `QUIZARE_TEST_DATABASE_URL` only.
+- The test suite runs against ephemeral PostgreSQL in CI. Quality Gate [50499721521](https://github.com/maxxmitchy/quizare/actions/runs/50499721521) passed on `990229ae27efdaf7e8726cdbb7535aeb85b30a6d`, including the trusted API typecheck/tests/build and frontend/rules/browser-domain checks. Full CI [50499721456](https://github.com/maxxmitchy/quizare/actions/runs/50499721456) is still running; responsive Playwright and the full TypeScript/unit/security/build job have not yet completed, so Full CI acceptance is not claimed.
+- A separate Playwright failure on the preceding commit was diagnosed from its captured browser artifact: the shared sign-in helper unconditionally expected the authentication dialog to close, but the test's final step intentionally signs in a suspended participant and expects the dialog to remain open with an account-restriction alert. The helper now recognizes either successful dialog closure or the explicit suspended/disabled outcome. It does not weaken the suspension assertion or change application authentication behavior. The fix is commit `990229ae27efdaf7e8726cdbb7535aeb85b30a6d`.
+
+**Safety and authority:** These are PostgreSQL-only engineering adapters and tests. Firestore remains production authority. No live route switch, dual-write, production database migration, provider activation, payment processing or infrastructure cutover occurred.
