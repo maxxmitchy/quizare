@@ -12,6 +12,7 @@ export type ReserveSettlementCommand = {
   currency: "NGN";
   nowMs: number;
   winnerUserId?: string;
+  beneficiaryUserId?: string;
   originalFundingAttemptId?: string;
   originalProviderReference?: string;
 };
