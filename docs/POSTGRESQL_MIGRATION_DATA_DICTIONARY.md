@@ -285,7 +285,7 @@ The shared dispute mapping is also explicit: the Firestore reward_disputes colle
 
 ## Phase 12 source-to-schema reconciliation update — 18 December 2026
 
-Migration inventory is now 0001–0013. Migration 0013 adds the following PostgreSQL-only engineering structures; none are production deployed or authoritative:
+Migration inventory is now 0001–0016. Migration 0013 adds the following PostgreSQL-only engineering structures; none are production deployed or authoritative:
 
 | SQL table(s) | Source/domain mapping | Purpose and current boundary |
 |---|---|---|
@@ -305,3 +305,8 @@ New repository files: `PostgresAttemptStartRepository`, `PostgresAttemptResultFi
 ### Reconciliation operator tooling correction — 18 December 2026
 
 The PostgreSQL reconciliation snapshot is available through `backend/scripts/postgres-reconciliation-report.ts` (`npm run ops:postgres-reconciliation`). It is a read-only, guarded CLI for test/staging/migration/sandbox database names. It reports aggregate counts and recent run outcomes without exposing provider credentials or beneficiary data. The route-level operational view remains Firestore-backed until a separately approved PostgreSQL runtime transition.
+
+
+### Migration 0016 — payout beneficiary identity (19 December 2026)
+
+Migration 0016 adds `reward_payouts.beneficiary_user_id`, backfills existing engineering rows from `winner_user_id`, requires the field, and enforces `beneficiary_user_id = winner_user_id` with a database CHECK constraint. The PostgreSQL payout repository requires both values, rejects a mismatch, and checks that idempotency replays retain the same confirmed-winner/beneficiary binding. This remains an isolated engineering adapter; Firestore is still the live authority and the migration has not been applied to a production database.
