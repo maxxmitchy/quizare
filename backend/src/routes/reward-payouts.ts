@@ -249,7 +249,7 @@ rewardPayoutRouter.post("/quizzes/:quizId/reward-payout/release", async (req, re
       const domain = prepareRewardPayout({
         quizId, claimId: quizId, claim, fundingStatus: "VERIFIED",
         provider: "TRANSACTPAY", providerRecipientReference: `reward_beneficiary_${quizId}`,
-        beneficiaryVerified: true,
+        beneficiaryVerified: true, beneficiaryUserId: String(bank.userId ?? ""),
       });
       if (!domain.ok) throw Object.assign(new Error(domain.message), { status: 409, code: domain.code });
       const record = domain.value;
