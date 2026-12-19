@@ -127,6 +127,7 @@ export const CreatorWorkspace: React.FC = () => {
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [sponsorLines, setSponsorLines] = useState('');
   const [learningCatalog, setLearningCatalog] = useState<LearningCatalog | null>(null);
   const [learningLessons, setLearningLessons] = useState<LearningLesson[]>([]);
   const [learningTaxonomy, setLearningTaxonomy] = useState<LearningTaxonomyNode[]>([]);
@@ -746,6 +747,10 @@ export const CreatorWorkspace: React.FC = () => {
           } } : {}),
           scoringConfig: { pointsPerCorrect, negativeMarking: 0, tieBreakerRule: 'FASTEST_TOTAL_TIME' },
           tags: [finalCategoryName.toLowerCase().split(' ')[0]],
+          sponsors: sponsorLines.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
+            const [name, websiteUrl] = line.split('|').map((part) => part.trim());
+            return { name: name ?? '', ...(websiteUrl ? { websiteUrl } : {}) };
+          }),
           learningCourseIds,
           learningLessonIds,
           learningTopicIds,
@@ -759,6 +764,7 @@ export const CreatorWorkspace: React.FC = () => {
         setWizardStep(1);
         setTitle('');
         setDescription('');
+        setSponsorLines('');
         setLearningCourseIds([]);
         setLearningLessonIds([]);
         setLearningTopicIds([]);
@@ -1328,9 +1334,15 @@ export const CreatorWorkspace: React.FC = () => {
                   <label className={labelClass}><span className="flex items-center gap-2"><BookOpen className="h-4 w-4 text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]" /> Independent reviewer</span><select className={inputClass} value={reviewerId} onChange={(event) => setReviewerId(event.target.value)}><option value="">{eligibleReviewersLoading ? 'Loading eligible reviewers…' : eligibleReviewers.length ? 'Select an independent reviewer' : 'No eligible reviewers found'}</option>{eligibleReviewers.map((user) => <option key={user.uid} value={user.uid}>{user.displayName} (@{user.handle})</option>)}</select><span className="mt-1 block text-[11px] font-normal text-neutral-400">Reviews question accuracy, clarity, and source references.</span>{eligibleReviewersError && <span role="alert" className="mt-1 block text-[11px] text-amber-700 dark:text-amber-300">{eligibleReviewersError} <button type="button" className="font-semibold underline" onClick={() => setEligibleReviewerReload((value) => value + 1)}>Retry</button></span>}</label>
                 </div>
                 <div className="mt-6 rounded-xl border border-[var(--quizare-success-soft)] bg-[var(--quizare-success-surface)] p-4 dark:border-[var(--quizare-success-strong)]/30 dark:bg-[var(--quizare-success-strong)]/10"><div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[var(--quizare-success-strong)] dark:text-[var(--quizare-success-text)]" /><div><p className="text-xs font-semibold text-[var(--quizare-success-strong)] dark:text-[var(--quizare-success-text)]">Independent approval is required</p><p className="mt-1 text-xs leading-relaxed text-[var(--quizare-success-muted)] dark:text-neutral-400">Your challenge is submitted to its appointed independent reviewer. Approval opens registration for standard challenges; Reward Challenges also require verified funding.</p></div></div></div>
+                <section aria-labelledby="challenge-sponsors-title" className="mt-6 rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] sm:p-5">
+                  <p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">OPTIONAL · PARTNERS</p>
+                  <h3 id="challenge-sponsors-title" className="mt-1 text-sm font-semibold text-[var(--quizare-brand-ink)] dark:text-white">Recognise this challenge’s sponsors</h3>
+                  <p className="mt-1 text-[11px] leading-5 text-neutral-500">Add up to 10 sponsors, one per line. Use <code>Name</code> or <code>Name | https://website.example</code>. These names appear on the challenge details page.</p>
+                  <textarea value={sponsorLines} onChange={(event) => setSponsorLines(event.target.value)} rows={3} maxLength={3000} placeholder={'Example Health Ltd | https://example.com\nProfessional Association'} className="mt-3 min-h-[88px] w-full rounded-xl border border-neutral-200 bg-transparent px-3 py-2.5 text-xs outline-none focus:border-[var(--quizare-accent-strong)] dark:border-white/15" />
+                </section>
                 <StepFooter nextLabel="Review challenge" />
               </>}
-
+ 
               {wizardStep === 6 && <>
                 <StepHeading eyebrow="06 / Final review" title="Ready to bring your challenge to life?" description="Check the details below. You can go back to any step to make changes before saving or submitting." />
                 <div className={`mb-5 rounded-xl border p-4 ${finalReviewErrors.length ? 'border-red-200 bg-red-50 dark:border-red-900/50 dark:bg-red-950/20' : 'border-[var(--quizare-success-soft)] bg-[var(--quizare-success-surface)] dark:border-[var(--quizare-success-strong)]/30 dark:bg-[var(--quizare-success-strong)]/10'}`}>
