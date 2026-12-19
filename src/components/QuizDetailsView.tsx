@@ -450,19 +450,19 @@ export const QuizDetailsView: React.FC = () => {
           </div>
 
         </aside>
-      {Array.isArray(quiz.sponsors) && quiz.sponsors.length > 0 && (
-        <section aria-labelledby="challenge-sponsors-heading" className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-ink)] sm:p-5 lg:col-span-2">
+      <section aria-labelledby="challenge-sponsors-heading" className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-ink)] sm:p-5 lg:col-span-2">
           <p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">SUPPORTED BY</p>
           <h2 id="challenge-sponsors-heading" className="mt-1 text-base font-semibold text-[var(--quizare-brand-ink)] dark:text-white">Challenge sponsors</h2>
-          <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {quiz.sponsors.map((sponsor, index) => (
-              <li key={`${sponsor.name}-${index}`} className="flex min-w-0 items-center rounded-xl border border-neutral-100 bg-neutral-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.03]">
-                {sponsor.websiteUrl ? <a href={sponsor.websiteUrl} target="_blank" rel="noopener noreferrer" className="min-w-0 text-sm font-semibold text-[var(--quizare-brand-ink)] underline-offset-4 hover:underline dark:text-white">{sponsor.name}<span className="sr-only"> (opens sponsor website in a new tab)</span></a> : <span className="min-w-0 text-sm font-semibold text-[var(--quizare-brand-ink)] dark:text-white">{sponsor.name}</span>}
-              </li>
-            ))}
-          </ul>
+          {Array.isArray(quiz.sponsors) && quiz.sponsors.length > 0 ? (
+            <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {quiz.sponsors.map((sponsor, index) => (
+                <li key={`${sponsor.name}-${index}`} className="flex min-w-0 items-center rounded-xl border border-neutral-100 bg-neutral-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.03]">
+                  {sponsor.websiteUrl ? <a href={sponsor.websiteUrl} target="_blank" rel="noopener noreferrer" className="min-w-0 text-sm font-semibold text-[var(--quizare-brand-ink)] underline-offset-4 hover:underline dark:text-white">{sponsor.name}<span className="sr-only"> (opens sponsor website in a new tab)</span></a> : <span className="min-w-0 text-sm font-semibold text-[var(--quizare-brand-ink)] dark:text-white">{sponsor.name}</span>}
+                </li>
+              ))}
+            </ul>
+          ) : <p className="mt-3 text-xs text-neutral-500">No sponsors have been listed for this challenge.</p>}
         </section>
-      )}
       {((Array.isArray(quiz.learningCourseIds) && quiz.learningCourseIds.length > 0) || (Array.isArray(quiz.learningLessonIds) && quiz.learningLessonIds.length > 0) || (Array.isArray(quiz.learningTopicIds) && quiz.learningTopicIds.length > 0)) && (
         <section aria-label="Preparation for this challenge" className="rounded-2xl border lg:col-span-2 border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-ink)] sm:p-5">
           <LearnSectionErrorBoundary key={quiz.id}>
