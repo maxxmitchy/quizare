@@ -118,7 +118,7 @@ describe("Reward Challenge financial lifecycle integration", () => {
     const prepared = prepareRewardPayout({
       quizId, claimId: quizId, claim: claim(), fundingStatus: "VERIFIED",
       provider: "TRANSACTPAY", providerRecipientReference: `reward_beneficiary_${quizId}`,
-      beneficiaryVerified: true,
+      beneficiaryVerified: true, beneficiaryUserId: winnerId,
     });
     assert.equal(prepared.ok, true);
     if (!prepared.ok) return;
@@ -192,7 +192,7 @@ describe("Reward Challenge financial lifecycle integration", () => {
     const base = {
       quizId, claimId: quizId, claim: claim(), fundingStatus: "VERIFIED",
       provider: "TRANSACTPAY" as const, providerRecipientReference: `reward_beneficiary_${quizId}`,
-      beneficiaryVerified: true,
+      beneficiaryVerified: true, beneficiaryUserId: winnerId,
     };
     assert.equal(prepareRewardPayout({ ...base, claim: claim({ status: "AWAITING_REVIEW" }) }).ok, false);
     assert.equal(prepareRewardPayout({ ...base, fundingStatus: "PENDING" }).ok, false);
@@ -209,7 +209,7 @@ describe("Reward Challenge financial lifecycle integration", () => {
     const prepared = prepareRewardPayout({
       quizId, claimId: quizId, claim: claim(), fundingStatus: "VERIFIED",
       provider: "TRANSACTPAY", providerRecipientReference: `reward_beneficiary_${quizId}`,
-      beneficiaryVerified: true,
+      beneficiaryVerified: true, beneficiaryUserId: winnerId,
     });
     assert.equal(prepared.ok, true);
     if (!prepared.ok) return;
@@ -234,7 +234,7 @@ describe("Reward Challenge financial lifecycle integration", () => {
     const prepared = prepareRewardPayout({
       quizId, claimId: quizId, claim: claim(), fundingStatus: "VERIFIED",
       provider: "TRANSACTPAY", providerRecipientReference: `reward_beneficiary_${quizId}`,
-      beneficiaryVerified: true,
+      beneficiaryVerified: true, beneficiaryUserId: winnerId,
     });
     assert.equal(prepared.ok, true);
     if (!prepared.ok) return;
@@ -260,12 +260,12 @@ describe("Reward Challenge financial lifecycle integration", () => {
     const first = prepareRewardPayout({
       quizId, claimId: quizId, claim: claim(), fundingStatus: "VERIFIED",
       provider: "TRANSACTPAY", providerRecipientReference: `reward_beneficiary_${quizId}`,
-      beneficiaryVerified: true,
+      beneficiaryVerified: true, beneficiaryUserId: winnerId,
     });
     const second = prepareRewardPayout({
       quizId, claimId: quizId, claim: claim(), fundingStatus: "VERIFIED",
       provider: "TRANSACTPAY", providerRecipientReference: `reward_beneficiary_${quizId}`,
-      beneficiaryVerified: true,
+      beneficiaryVerified: true, beneficiaryUserId: winnerId,
     });
     assert.equal(first.ok && second.ok, true);
     if (first.ok && second.ok) {
