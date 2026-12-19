@@ -66,9 +66,21 @@ async function signIn(page: Page, actor: Actor): Promise<void> {
   await page.getByLabel('Email Address').fill(actor.email);
   await page.getByLabel('Password').fill(actor.password);
   await page.getByRole('button', { name: 'Sign in with Email' }).click();
-  // Firebase Auth state and the modal's close transition are asynchronous.
-  // Do not interact with the navigation underneath the modal until it is gone.
-  await expect(page.getByRole('dialog')).toBeHidden({ timeout: 20_000 });
+  // Successful sign-in closes the dialog; a deliberately suspended actor
+  // remains in it and receives the expected account-restriction message.
+  // Treat those as two explicit outcomes instead of waiting for a close that
+  // must never happen for a disabled account.
+  const authDialog = page.getByRole('dialog');
+  const authAlert = authDialog.getByRole('alert');
+  await expect.poll(async () => {
+    if (!(await authDialog.isVisible())) return 'closed';
+    const message = (await authAlert.textContent().catch(() => ''))?.toLowerCase() ?? '';
+    return message.includes('suspended') || message.includes('disabled') ? 'restricted' : 'pending';
+  }, { timeout: 20_000 }).not.toBe('pending');
+  if (await authDialog.isVisible()) {
+    await expect(authAlert).toContainText(/suspended|disabled/i);
+    return;
+  }
   if (isCompact) {
     await page.getByRole('button', { name: 'Open navigation menu' }).click();
     await expect(page.getByRole('navigation', { name: 'Mobile navigation' })
