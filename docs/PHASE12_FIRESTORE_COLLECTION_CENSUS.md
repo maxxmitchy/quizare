@@ -12,7 +12,7 @@ Firestore remains the production authority. This work does not read or export pr
 
 ## 1. Root collection paths declared in Firestore rules
 
-The rules file declares **53 top-level collection path patterns** (excluding the global default-deny catch-all and nested subcollections).
+The rules file declares **58 top-level collection path patterns** (excluding the global default-deny catch-all and nested subcollections).
 
 | Domain | Root collection paths | Migration disposition |
 |---|---|---|
@@ -72,7 +72,7 @@ This classification is deliberately conservative. An adapter existing in the rep
 1. Obtain explicit owner approval for a **read-only** production Firestore inventory. Record project/database identity and timestamp, but never include credentials or document PII in the report.
 2. Enumerate actual root collections and collection groups, including nested paths, using an approved Admin SDK inventory process. Respect Firestore's collection/document visibility semantics; a collection listing is not a substitute for a recursive collection-group census.
 3. For each observed path, record count, earliest/latest timestamps where safely available, representative redacted shape, dynamic child names, owner/PII classification, retention/TTL, writer/reader call sites, and security-rule or Admin-SDK access path.
-4. Reconcile the live census against the 53 rules-declared roots, source-literal scan, `firebase-blueprint.json`, `firestore.indexes.json`, backend routes/repositories/scripts and existing PostgreSQL migrations. Explain every source-only, deployed-only and legacy-only path.
+4. Reconcile the live census against the 58 rules-declared roots, source-literal scan, `firebase-blueprint.json`, `firestore.indexes.json`, backend routes/repositories/scripts and existing PostgreSQL migrations. Explain every source-only, deployed-only and legacy-only path.
 5. Record actual deployed Firestore rules/index revision and index build state. Do not infer deployment from repository contents.
 6. Map every confirmed path to the relational data dictionary with stable ID mapping, foreign keys, uniqueness/idempotency, transactional boundaries, access policy, retention/deletion behavior and reconciliation query.
 7. Produce a redacted, checksummed report and owner review. Any unexplained path or count mismatch is a migration NO-GO.
