@@ -54,7 +54,15 @@ The repository scan also finds collection names used as nested paths or generate
 - Nested governance/content history: `decisions`, `reviews`, `versions`, `rows`, `protected_answer_keys`, `answer_key`.
 - Test/fixture and operational references must be distinguished from production runtime writes before adding any migration target.
 
-The static scan found additional literal names including `sponsor_logo_uploads`, `quiz_preview_attempts` and `quiz_preview_answers`. Their current call sites, environment guards, production use and relationship to the R2 sponsor upload ticket flow must be verified before classifying them as deployed Firestore roots. A source literal alone is not proof of a live collection. Conversely, server-only Admin SDK writes bypass Firestore client rules, so absence from `firestore.rules` does not prove absence of server-side use.
+The call-site review confirms three additional **server-side root namespaces** that are written/read through the Firebase Admin SDK but are not declared in `firestore.rules` and therefore remain covered by the global client default-deny rule:
+
+| Source-confirmed root | Exact source evidence | Disposition |
+|---|---|---|
+| `sponsor_logo_uploads` | `backend/src/routes/quizzes.ts` creates pending upload tickets, reads them during completion, deletes/discards them and resolves tickets while replacing/removing sponsors. | Server-only temporary upload-ticket metadata for R2 sponsor logos. Add expiry/cleanup and retention evidence to the migration inventory; do not expose browser reads/writes. |
+| `quiz_preview_attempts` | `backend/src/domain/admin-preview.ts`, `backend/src/repositories/firestore-attempt-start.repository.ts`, and `backend/src/routes/attempts.ts` select a separate collection for administrator preview attempt IDs. | Server-only preview attempts. Must remain isolated from official contestant attempts, results, rankings and rewards. |
+| `quiz_preview_answers` | `backend/src/repositories/firestore-attempt-answer.repository.ts` selects this namespace for administrator preview submissions. | Server-only preview answers. Must remain isolated from official answer submissions and scoring. |
+
+These three roots bring the **source-confirmed root namespace count to at least 61** (58 rules-declared plus 3 additional Admin SDK roots). This is still not a live production census: dynamic names, deployed-only/legacy paths and collection-group contents remain unverified. Other source literals such as `attempts`, `candidates`, `decisions`, `entries`, `questions`, `reviews`, `rows`, `versions`, `protected_answer_keys` and `answer_key` are nested child names whose full paths must retain their parent identity. A source literal alone is not proof that a production collection currently contains documents.
 
 ## 4. Migration readiness classification
 
