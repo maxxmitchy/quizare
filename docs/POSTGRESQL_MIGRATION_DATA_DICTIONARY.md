@@ -8,6 +8,8 @@
 
 The current test runtime remains Google AI Studio. PostgreSQL is the owner-preferred target for the future dedicated environment, but schema design and migration tooling must follow a complete source and data inventory. No production export, write, dual-write, schema conversion, database provisioning or cutover is authorized by this document.
 
+The current source-derived Firestore rules census is maintained separately in [`PHASE12_FIRESTORE_COLLECTION_CENSUS.md`](./PHASE12_FIRESTORE_COLLECTION_CENSUS.md). It records 53 rules-declared root paths and known nested path patterns; it is not a live production collection census. Production enumeration remains owner-approval-gated.
+
 Firebase Authentication is a separate decision. Retaining it while moving application data to PostgreSQL remains a candidate to evaluate; stable Firebase UIDs may be retained as external identity keys if role, suspension, revocation, deletion and lifecycle semantics are fully mapped.
 
 ## 1. Existing schema catalogue
