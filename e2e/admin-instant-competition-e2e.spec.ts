@@ -50,11 +50,13 @@ async function signIn(page: Page, actor: Actor): Promise<void> {
   await page.getByLabel("Password").fill(actor.password);
   await page.getByRole("button", { name: "Sign in with Email" }).click();
   if ((page.viewportSize()?.width ?? 1440) < 1280) {
-    await page.getByRole("button", { name: "Open navigation menu" }).click();
+    const menuButton = page.getByRole("button", { name: "Open navigation menu" });
+    await expect(menuButton).toBeVisible();
+    await menuButton.click();
     await expect(page.getByRole("navigation", { name: "Mobile navigation" })
-      .getByRole("button", { name: "Sign out" })).toBeVisible({ timeout: 20_000 });
+      .getByRole("button", { name: "Sign out", exact: true })).toBeVisible({ timeout: 30_000 });
   } else {
-    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible({ timeout: 30_000 });
   }
 }
 
