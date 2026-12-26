@@ -409,12 +409,12 @@ test("PostgreSQL signed provider webhook ingestion fails closed on unverified si
   assert.equal(payoutStatus, "RECONCILIATION_REQUIRED");
 });
 
-test("PostgreSQL migration files 0001..0018 are sequentially numbered, non-empty, and contain no destructive DROP TABLE statements", async () => {
+test("PostgreSQL migration files 0001..0019 are sequentially numbered, non-empty, and contain no destructive DROP TABLE statements", async () => {
   const migrationDir = new URL("../../migrations/", import.meta.url);
   const files = (await readdir(migrationDir))
     .filter((name) => /^\d{4}_[a-z0-9_-]+\.sql$/i.test(name))
     .sort();
-  assert.ok(files.length >= 18, `Expected at least 18 migrations, found ${files.length}`);
+  assert.ok(files.length >= 19, `Expected at least 19 migrations, found ${files.length}`);
 
   for (let i = 0; i < files.length; i += 1) {
     const file = files[i]!;
