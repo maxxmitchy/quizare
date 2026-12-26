@@ -140,6 +140,10 @@ test("admin can preview a draft quiz, recover across reload, complete cleanly, a
     await expect(previewBtn).toBeVisible({ timeout: 20_000 });
     await previewBtn.click();
 
+    // Entering the arena presents a deliberate confirmation screen. Start the
+    // isolated preview explicitly before asserting the in-session banner.
+    await expect(adminPage.getByRole("heading", { name: "Ready to preview?" })).toBeVisible({ timeout: 20_000 });
+    await adminPage.getByTestId("arena-start-button").click();
     await expect(adminPage.getByTestId("admin-preview-banner")).toBeVisible({ timeout: 20_000 });
     await expect(adminPage.getByText(/Preview question 1/i)).toBeVisible({ timeout: 20_000 });
     await adminPage.getByRole("button", { name: /Option A/i }).click();
