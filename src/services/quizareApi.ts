@@ -770,8 +770,8 @@ export async function uploadChallengeSponsorLogo(quizId: string, file: File): Pr
 export async function discardChallengeSponsorLogo(quizId: string, assetId: string): Promise<void> {
   await apiRequest(`/v1/quizzes/${encodeURIComponent(quizId)}/sponsors/${encodeURIComponent(assetId)}/upload`, { method: 'DELETE' });
 }
-export async function saveChallengeSponsors(quizId: string, sponsors: Array<{ id: string; name: string; websiteUrl: string; logoUrl: string; logoAssetId: string; logoStoragePath: string; logoProvider: 'R2' }>): Promise<void> {
-  await apiRequest(`/v1/quizzes/${encodeURIComponent(quizId)}/sponsors`, { method: 'PUT', body: JSON.stringify({ sponsors }) });
+export async function saveChallengeSponsors(quizId: string, sponsors: Array<{ id: string; name: string; websiteUrl: string; logoUrl: string; logoAssetId: string; logoStoragePath: string; logoProvider: 'R2' }>): Promise<{ sponsors: Array<{ id: string; name: string; websiteUrl: string; logoUrl: string; logoAssetId: string; logoStoragePath: string; logoProvider: 'R2' }>; message: string }> {
+  return apiRequest(`/v1/quizzes/${encodeURIComponent(quizId)}/sponsors`, { method: 'PUT', body: JSON.stringify({ sponsors }) });
 }
 
 export async function updateQuizLearningLinks(params: { quizId: string; expectedRevision: number; learningCourseIds: string[]; learningLessonIds: string[]; learningTopicIds?: string[] }): Promise<{ message: string; learningCourseIds: string[]; learningLessonIds: string[]; learningTopicIds: string[] }> {
