@@ -1101,7 +1101,7 @@ Quality Gate run [50368590837](https://github.com/maxxmitchy/quizare/actions/run
 - Hardened `firestore.rules` with explicit default-deny (`allow read, write: if false;`) rules for `quiz_competition_winners`, `quiz_preview_attempts`, `quiz_preview_answers` and `sponsor_logo_uploads`.
 - Added backend and frontend unit suites (`backend/src/domain/admin-instant-competition.test.ts`, `src/domain/admin-instant-competition.spec.ts`) plus route-mocked and emulator-backed Playwright specs (`e2e/admin-instant-competition.spec.ts`, `e2e/admin-instant-competition-e2e.spec.ts`).
 
-### 3. Isolated PostgreSQL Parity Through Migration 0018 (Workstream 3)
+### 3. Isolated PostgreSQL Parity Through Migration 0019 (Workstream 3)
 
 - Audited migrations `0001`–`0017` and added additive, idempotent migration `0018_instant_competition_and_reward_settlement_parity.sql`:
   - `quizzes` instant-competition columns (`competition_mode`, `review_mode`, `winner_policy`, `instant_competition`) and `member_attempt_progress.quizzes_won`.
@@ -1115,6 +1115,6 @@ Quality Gate run [50368590837](https://github.com/maxxmitchy/quizare/actions/run
 
 | Ownership | Scope | Status |
 |---|---|---|
-| **Gemini / Code-Owned** | Admin preview restoration & isolation, Admin Instant Competition backend/UI/rules/tests, PostgreSQL migrations `0001`–`0018` + repository adapters + contract unit tests, source-derived Firestore census & relational documentation, TypeScript/lint/unit/rules-lint/build/route-mocked Playwright verification | **Complete in repository** (pending CI execution for live Postgres 16 and Firebase emulator suites not installed in this sandbox) |
+| **Gemini / Code-Owned** | Admin preview restoration & isolation, Admin Instant Competition backend/UI/rules/tests, PostgreSQL migrations `0001`–`0019` + repository adapters + contract unit tests, source-derived Firestore census & relational documentation, TypeScript/lint/unit/rules-lint/build/route-mocked Playwright verification | **Complete in repository** (pending CI execution for live Postgres 16 and Firebase emulator suites not installed in this sandbox) |
 | **Operator / Owner-Owned** | Production AI Studio/Cloud runtime inspection, live Firestore rules/index deployment diff, live read-only production Firestore collection census, GCP billing/backup/isolated restore rehearsal, Cloud Monitoring & alert delivery receipt, scheduler identity, legal/privacy counsel sign-off, 4-account witnessed free-entry pilot, and any future PostgreSQL VPS cutover | **Externally open — external pilot & live money remain NO-GO** |
 
