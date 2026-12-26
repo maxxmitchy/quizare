@@ -161,9 +161,9 @@ The attempt repositories now cover PostgreSQL start, answer acceptance and deter
 The payout repository does not independently establish confirmed-winner eligibility or beneficiary verification because the corresponding relational claim/private-destination model is not complete. Provider I/O, signed callback verification, reversal handling and private destination/KYC remain outside this slice. These adapters are not wired into live routes. Firestore remains authoritative; no production migration, dual-write or payment activation is authorized.
 
 
-### Phase 12 parity completion update — migrations 0014–0018 (25 December 2026)
+### Phase 12 parity completion update — migrations 0014–0019 (25 December 2026)
 
-Migrations `0014`–`0018` close the attempt-finalization orchestration, sponsor, instant-competition winner, private payout destination and signed webhook deduplication gaps in the isolated PostgreSQL model:
+Migrations `0014`–`0019` close the attempt-finalization orchestration, sponsor, instant-competition winner, private payout destination and signed webhook deduplication gaps in the isolated PostgreSQL model:
 
 - **Attempt finalization & side-effect parity (`0014`, `0015`, `0018`):** `PostgresAttemptResultFinalizationRepository` now rejects `is_admin_preview` attempts (`403 ADMIN_PREVIEW_ISOLATED`) before any writes, persists `quiz_results` (`PENDING_VERIFICATION` / `UNDER_REVIEW`), `attempt_audit_events`, focus-loss `fairplay_cases`, `member_attempt_progress` (`quizzes_played` and `quizzes_won`), `reward_challenge_claims` / `reward_challenge_candidates`, and atomic `ADMIN_INSTANT_COMPETITION` single-winner finality (`quiz_competition_winners` with `PRIMARY KEY (quiz_id)` + immutability trigger, `quizzes.status = 'RESULTS_FINALIZED'` and append-only `instant_competition_audit_events`) inside one serializable transaction.
 - **Challenge sponsors (`0017`):** `quiz_sponsors` models up to ten ordered sponsors per challenge with HTTPS URL and R2 `sponsor-logos/` path constraints.
@@ -172,5 +172,7 @@ Migrations `0014`–`0018` close the attempt-finalization orchestration, sponsor
   - `reward_payout_private_destinations` isolates opaque `TRANSACTPAY` recipient references and SHA-256 fingerprints (`recordPrivateBeneficiaryDestination` rejects raw numeric bank account numbers and non-winner beneficiaries).
   - `reward_provider_webhooks` provides an append-only, fail-closed webhook ledger (`signature_verified = true` constraint, immutability trigger, event-ID deduplication, payload-digest conflict rejection and automatic `RECONCILIATION_REQUIRED` routing on amount/currency/reference mismatches) with zero provider network I/O inside SQL transactions.
 
-All PostgreSQL adapters (`0001`–`0018`) remain isolated engineering code. Firestore remains the live production authority, and all real-money payment/payout paths remain disabled.
+All PostgreSQL adapters (`0001`–`0019`) remain isolated engineering code. Firestore remains the live production authority, and all real-money payment/payout paths remain disabled.
 
+
+- **Migration 0019:** repairs the competition winner qualification-reason constraint with a forward-only migration, preserving the checksum of migration 0018. The canonical stored value is `FIRST_PERFECT_COMPLETION`; a real-PostgreSQL regression test checks default insertion and rejection of invalid values.
