@@ -509,7 +509,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
 
           {!isModerator && (effectiveStatus !== "RESULTS_FINALIZED" || myResults.some((item) => item.completionStatus === "DISQUALIFIED")) && (
             <section className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)] sm:p-6">
-              <h2 className="font-display text-lg font-semibold text-neutral-950 dark:text-white">Your challenge result & FairPlay status</h2>
+              <h2 className="font-display text-lg font-semibold text-neutral-950 dark:text-white">Your challenge result</h2>
               {myResults.length === 0 ? <p className="mt-2 text-sm text-neutral-500">No submitted result is available for this challenge yet.</p> : myResults.map((item) => {
                 const existingStage2 = myFairPlayAppeals.find((appeal) => appeal.attemptId === item.attemptId);
                 const stage2Reason = appealNotes[`stage2:${item.attemptId}`] ?? "";
@@ -518,18 +518,18 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
                   <div key={item.attemptId} className="mt-4 space-y-3">
                     <div>
                       <p className="text-sm font-semibold tabular-nums text-neutral-900 dark:text-white">{item.score} points · {item.correctCount}/{item.totalQuestions} correct</p>
-                      <p className="mt-1 text-xs text-neutral-500">Status: {item.completionStatus.replace(/_/g, " ").toLowerCase()}. FairPlay signals are advisory only; every disqualification is reviewed and decided by a human moderator.</p>
+                      <p className="mt-1 text-xs text-neutral-500">Status: {item.completionStatus.replace(/_/g, " ").toLowerCase()}. FairPlay signals are advisory only; every disqualification requires human FairPlay review and a documented moderator decision.</p>
                     </div>
                     {item.completionStatus === "UNDER_REVIEW" && !item.finalized && !item.appealNote && (
                       <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-900/60 dark:bg-amber-950/20">
-                        <p className="text-xs font-semibold text-amber-950 dark:text-amber-200">Stage 1: Pre-decision FairPlay explanation</p>
-                        <p className="text-xs text-amber-800 dark:text-amber-300">Automated FairPlay signals are advisory only and never trigger automatic disqualification. Provide context before a human moderator decides.</p>
+                        <p className="text-xs font-semibold text-amber-950 dark:text-amber-200">Stage 1: Pre-decision FairPlay appeal</p>
+                        <p className="text-xs text-amber-800 dark:text-amber-300">Automated FairPlay signals are advisory only and never trigger automatic disqualification. Provide context for human FairPlay review before a moderator decides.</p>
                         <textarea value={appealNotes[item.attemptId] ?? ""} onChange={(event) => setAppealNotes((previous) => ({ ...previous, [item.attemptId]: event.target.value }))} rows={3} maxLength={1000} placeholder="Explain any circumstances the moderator should consider…" className="w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs text-neutral-900 dark:border-amber-900 dark:bg-[var(--quizare-surface-deep)] dark:text-white" />
-                        <button type="button" disabled={busy || (appealNotes[item.attemptId] ?? "").trim().length < 12} onClick={() => void perform(() => submitFairPlayAppealThroughApi(item.attemptId, appealNotes[item.attemptId] ?? ""), "Your explanation has been submitted.")} className="min-h-10 rounded-lg bg-[var(--quizare-brand-ink)] px-3 py-2 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">Submit explanation</button>
+                        <button type="button" disabled={busy || (appealNotes[item.attemptId] ?? "").trim().length < 12} onClick={() => void perform(() => submitFairPlayAppealThroughApi(item.attemptId, appealNotes[item.attemptId] ?? ""), "Your appeal has been submitted.")} className="min-h-10 rounded-lg bg-[var(--quizare-brand-ink)] px-3 py-2 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">Submit appeal</button>
                       </div>
                     )}
                     {item.appealNote && item.completionStatus === "UNDER_REVIEW" && (
-                      <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">Your pre-decision explanation has been submitted for moderator consideration.</p>
+                      <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">Your appeal has been submitted for moderator consideration.</p>
                     )}
                     {item.completionStatus === "DISQUALIFIED" && !existingStage2 && (
                       <div data-testid="stage2-disqualification-appeal-form" className="space-y-2.5 rounded-xl border border-red-200 bg-red-50/60 p-4 dark:border-red-900/60 dark:bg-red-950/20">

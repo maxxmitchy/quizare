@@ -66,6 +66,7 @@ test("admin creates instant competition with zero-review acknowledgement, non-ad
   test.setTimeout(180_000);
   process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
   process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
+  process.env.METADATA_SERVER_DETECTION = "none";
 
   const contextOptions = {
     viewport: testInfo.project.use.viewport,
@@ -78,25 +79,36 @@ test("admin creates instant competition with zero-review acknowledgement, non-ad
   const db = getFirestore(adminApp);
   let adminActor: Actor | null = null;
   let participantActor: Actor | null = null;
+  let createdQuizId: string | null = null;
   let adminContext: Awaited<ReturnType<typeof browser.newContext>> | null = null;
   let participantContext: Awaited<ReturnType<typeof browser.newContext>> | null = null;
 
   try {
     adminActor = await createActor(adminAuth, db, suffix, "admin");
     participantActor = await createActor(adminAuth, db, suffix, "participant");
+    // Ensure the default official category selected by Creator Studio exists and is approved
+    // in the fresh Firestore emulator (merge so concurrent tests are never disturbed).
+    await db.collection("categories").doc("cat-medical").set({
+      id: "cat-medical",
+      name: "Medicine & Clinical Sciences",
+      moderationStatus: "APPROVED",
+      isOfficial: true,
+    }, { merge: true });
 
     // 1. Admin opens Creator Studio and publishes an Admin Instant Competition
     adminContext = await browser.newContext(contextOptions);
     const adminPage = await adminContext.newPage();
     await signIn(adminPage, adminActor);
-    await adminPage.goto("/create");
+    await adminPage.goto("/creator");
 
     const title = `Instant Competition ${suffix}`;
-    await adminPage.getByLabel(/Challenge title/i).fill(title);
+    const titleInput = adminPage.getByLabel(/Challenge title/i);
+    await expect(titleInput).toBeVisible({ timeout: 20_000 });
+    await titleInput.fill(title);
     await adminPage.getByLabel(/Description and scope/i).fill("Scheduled admin competition with zero moderator review and first perfect score wins.");
     await adminPage.getByRole("button", { name: /Continue to format/i }).click();
 
-    await expect(adminPage.getByTestId("competition-mode-selector")).toBeVisible();
+    await expect(adminPage.getByTestId("competition-mode-selector")).toBeVisible({ timeout: 20_000 });
     await adminPage.getByTestId("select-admin-instant-mode").click();
     await expect(adminPage.getByTestId("zero-review-warning")).toBeVisible();
     await adminPage.getByTestId("zero-review-ack").check();
@@ -128,6 +140,7 @@ test("admin creates instant competition with zero-review acknowledgement, non-ad
     const match = shareUrlText.match(/\/quizzes\/([^/?#]+)/);
     expect(match).toBeTruthy();
     const quizId = match![1]!;
+    createdQuizId = quizId;
     await adminContext.close();
     adminContext = null;
 
@@ -135,10 +148,13 @@ test("admin creates instant competition with zero-review acknowledgement, non-ad
     participantContext = await browser.newContext(contextOptions);
     const participantPage = await participantContext.newPage();
     await signIn(participantPage, participantActor);
-    await participantPage.goto("/create");
-    await participantPage.getByLabel(/Challenge title/i).fill("Ordinary Member Challenge");
+    await participantPage.goto("/creator");
+    const memberTitleInput = participantPage.getByLabel(/Challenge title/i);
+    await expect(memberTitleInput).toBeVisible({ timeout: 20_000 });
+    await memberTitleInput.fill("Ordinary Member Challenge");
     await participantPage.getByLabel(/Description and scope/i).fill("Ordinary member quizzes always require independent review.");
     await participantPage.getByRole("button", { name: /Continue to format/i }).click();
+    await expect(participantPage.getByRole("heading", { name: "Set the challenge format." })).toBeVisible({ timeout: 15_000 });
     await expect(participantPage.getByTestId("competition-mode-selector")).toHaveCount(0);
 
     // 3. Participant opens shared link BEFORE start -> can register, sees waiting notice, cannot play yet
@@ -162,6 +178,7 @@ test("admin creates instant competition with zero-review acknowledgement, non-ad
 
     await expect(participantPage.getByText(/Which rule decides an Admin Instant Competition/i)).toBeVisible({ timeout: 20_000 });
     await participantPage.getByRole("button", { name: /First 100% perfect completion/i }).click();
+    await expect(participantPage.getByRole("heading", { name: "You have completed the challenge." })).toBeVisible({ timeout: 20_000 });
 
     // Verify winner persisted atomically in quiz_competition_winners and renders on QuizDetailsView & Results
     await expect.poll(async () => {
@@ -177,8 +194,29 @@ test("admin creates instant competition with zero-review acknowledgement, non-ad
   } finally {
     if (adminContext) await adminContext.close().catch(() => {});
     if (participantContext) await participantContext.close().catch(() => {});
-    if (adminActor) await adminAuth.deleteUser(adminActor.uid).catch(() => {});
-    if (participantActor) await adminAuth.deleteUser(participantActor.uid).catch(() => {});
+    if (createdQuizId) {
+      const quizRef = db.collection("quizzes").doc(createdQuizId);
+      for (const subcollection of ["questions", "answer_keys"]) {
+        const snapshot = await quizRef.collection(subcollection).get().catch(() => null);
+        if (snapshot) await Promise.all(snapshot.docs.map((doc) => doc.ref.delete().catch(() => {})));
+      }
+      await quizRef.delete().catch(() => {});
+      await db.collection("quiz_competition_winners").doc(createdQuizId).delete().catch(() => {});
+      const leaderboardEntries = await db.collection("leaderboards").doc(createdQuizId).collection("entries").get().catch(() => null);
+      if (leaderboardEntries) await Promise.all(leaderboardEntries.docs.map((doc) => doc.ref.delete().catch(() => {})));
+      await db.collection("leaderboards").doc(createdQuizId).delete().catch(() => {});
+      for (const collectionName of ["quiz_registrations", "quiz_attempts", "quiz_answers", "quiz_results"]) {
+        const snapshot = await db.collection(collectionName).where("quizId", "==", createdQuizId).get().catch(() => null);
+        if (snapshot) await Promise.all(snapshot.docs.map((doc) => doc.ref.delete().catch(() => {})));
+      }
+      const quizAudit = await db.collection("audit_logs").where("targetId", "==", createdQuizId).get().catch(() => null);
+      if (quizAudit) await Promise.all(quizAudit.docs.map((doc) => doc.ref.delete().catch(() => {})));
+    }
+    for (const actor of [adminActor, participantActor]) {
+      if (!actor) continue;
+      await db.collection("users").doc(actor.uid).delete().catch(() => {});
+      await adminAuth.deleteUser(actor.uid).catch(() => {});
+    }
     await deleteApp(adminApp).catch(() => {});
   }
 });

@@ -3,6 +3,10 @@
   "appId": "1:162299343645:web:87cc35ce224ba15c1c67f4",
   "apiKey": "AIzaSyBH72RM4jqwbb_-SUvMcEZJxDpzRvXSrLw",
   "authDomain": "quizare-prod.firebaseapp.com",
-  "firestoreDatabaseId": "(default)",
-  "messagingSenderId": "162299343645"
+  "firestoreDatabaseId": "ai-studio-64b257f1-93a4-4ac2-a669-878a6d1ddc00",
+  "storageBucket": "quizare-prod.firebasestorage.app",
+  "messagingSenderId": "162299343645",
+  "measurementId": "G-FG5R9DC8RL",
+  "oAuthClientId": "162299343645-epa3am9s6q056vbrmne3vtth0k2vjcg9.apps.googleusercontent.com",
+  "recaptchaSiteKey": ""
 }

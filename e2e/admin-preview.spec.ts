@@ -63,6 +63,7 @@ test("admin can preview a draft quiz, recover across reload, complete cleanly, a
   test.setTimeout(180_000);
   process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
   process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
+  process.env.METADATA_SERVER_DETECTION = "none";
 
   const contextOptions = {
     viewport: testInfo.project.use.viewport,
@@ -152,14 +153,25 @@ test("admin can preview a draft quiz, recover across reload, complete cleanly, a
     await expect(adminPage.getByRole("heading", { name: "Ready to preview?" })).toBeVisible({ timeout: 20_000 });
     await adminPage.getByTestId("arena-start-button").click();
     await expect(adminPage.getByTestId("admin-preview-banner")).toBeVisible({ timeout: 20_000 });
-    await expect(adminPage.getByText(/Preview question 1/i)).toBeVisible({ timeout: 20_000 });
+
+    // The server intentionally shuffles question order for every attempt (including
+    // admin previews), so capture whichever preview question is served first and
+    // verify the remaining question loads and survives reload.
+    const questionHeading = adminPage.locator('[data-testid="trusted-live-arena"] h2');
+    await expect(questionHeading).toHaveText(/Preview question [12]: select Option A to proceed\./i, { timeout: 20_000 });
+    const firstPrompt = await questionHeading.innerText();
+    const firstMatch = firstPrompt.match(/Preview question ([12])/i);
+    expect(firstMatch).toBeTruthy();
+    const secondQuestionNumber = firstMatch![1] === "1" ? "2" : "1";
+    const secondQuestionPattern = new RegExp(`Preview question ${secondQuestionNumber}: select Option A to proceed\\.`, "i");
+
     await adminPage.getByRole("button", { name: /Option A/i }).click();
 
-    // Reload mid-preview and confirm session recovery resumes at Q2
-    await expect(adminPage.getByText(/Preview question 2/i)).toBeVisible({ timeout: 20_000 });
+    // Reload mid-preview and confirm session recovery resumes at the remaining question
+    await expect(questionHeading).toHaveText(secondQuestionPattern, { timeout: 20_000 });
     await adminPage.reload();
     await expect(adminPage.getByTestId("admin-preview-banner")).toBeVisible({ timeout: 20_000 });
-    await expect(adminPage.getByText(/Preview question 2/i)).toBeVisible({ timeout: 20_000 });
+    await expect(questionHeading).toHaveText(secondQuestionPattern, { timeout: 20_000 });
 
     await adminPage.getByRole("button", { name: /Option A/i }).click();
     await expect(adminPage.getByText(/Preview complete/i)).toBeVisible({ timeout: 20_000 });
@@ -189,8 +201,21 @@ test("admin can preview a draft quiz, recover across reload, complete cleanly, a
   } finally {
     if (adminContext) await adminContext.close().catch(() => {});
     if (memberContext) await memberContext.close().catch(() => {});
-    if (adminActor) await adminAuth.deleteUser(adminActor.uid).catch(() => {});
-    if (memberActor) await adminAuth.deleteUser(memberActor.uid).catch(() => {});
+    const quizRef = db.collection("quizzes").doc(quizId);
+    for (const subcollection of ["questions", "answer_keys"]) {
+      const snapshot = await quizRef.collection(subcollection).get().catch(() => null);
+      if (snapshot) await Promise.all(snapshot.docs.map((doc) => doc.ref.delete().catch(() => {})));
+    }
+    await quizRef.delete().catch(() => {});
+    for (const collectionName of ["quiz_preview_attempts", "quiz_preview_answers"]) {
+      const snapshot = await db.collection(collectionName).where("quizId", "==", quizId).get().catch(() => null);
+      if (snapshot) await Promise.all(snapshot.docs.map((doc) => doc.ref.delete().catch(() => {})));
+    }
+    for (const actor of [adminActor, memberActor]) {
+      if (!actor) continue;
+      await db.collection("users").doc(actor.uid).delete().catch(() => {});
+      await adminAuth.deleteUser(actor.uid).catch(() => {});
+    }
     await deleteApp(adminApp).catch(() => {});
   }
 });

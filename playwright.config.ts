@@ -5,6 +5,11 @@ const inheritedEnv = { ...process.env };
 // Do not carry developer/CI production credentials into the emulator process.
 delete inheritedEnv.FIREBASE_SERVICE_ACCOUNT_JSON;
 delete inheritedEnv.GOOGLE_APPLICATION_CREDENTIALS;
+// Prevent google-auth-library/gcp-metadata from probing GCE metadata endpoints
+// (169.254.169.254 / metadata.google.internal) inside local/CI Firebase Emulator runs.
+if (!process.env.METADATA_SERVER_DETECTION) {
+  process.env.METADATA_SERVER_DETECTION = 'none';
+}
 
 export default defineConfig({
   testDir: './e2e',
@@ -41,6 +46,7 @@ export default defineConfig({
             ...inheritedEnv,
             NODE_ENV: 'development',
             QUIZARE_E2E: 'true',
+            METADATA_SERVER_DETECTION: 'none',
             FIREBASE_PROJECT_ID: 'demo-quizare',
             FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099',
             FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080',
