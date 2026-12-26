@@ -66,26 +66,21 @@ async function signIn(page: Page, actor: Actor): Promise<void> {
   await page.getByLabel('Email Address').fill(actor.email);
   await page.getByLabel('Password').fill(actor.password);
   await page.getByRole('button', { name: 'Sign in with Email' }).click();
-  // Observe the resulting authentication state, not dialog teardown. The
-  // account modal can be replaced during Firebase auth-state hydration, while
-  // the authenticated navigation is the durable success signal.
-  const authDialog = page.locator('[role="dialog"]').filter({ has: page.locator('#auth-email') });
-  const authAlert = authDialog.getByRole('alert');
-  // The account-name control is the stable post-auth signal on every viewport.
-  // Sign-out lives in responsive navigation and may be hidden until its menu
-  // opens, so it must not be used to decide whether authentication completed.
-  const authenticatedAccount = page.getByRole('button', { name: actor.displayName, exact: true });
-  await expect.poll(async () => {
-    const message = (await authAlert.textContent().catch(() => ''))?.toLowerCase() ?? '';
-    if (message.includes('suspended') || message.includes('disabled')) return 'restricted';
-    return await authenticatedAccount.isVisible() ? 'authenticated' : 'pending';
-  }, { timeout: 30_000 }).not.toBe('pending');
-  const restrictionMessage = (await authAlert.textContent().catch(() => ''))?.toLowerCase() ?? '';
-  if (restrictionMessage.includes('suspended') || restrictionMessage.includes('disabled')) {
-    await expect(authAlert).toContainText(/suspended|disabled/i);
-    return;
+  // The responsive navigation deliberately renders different account
+  // controls: desktop shows a short account name, while compact layouts place
+  // the full profile action inside the expandable menu. Use the shared,
+  // explicit sign-out action as the authenticated-session signal.
+  if (isCompact) {
+    const menuButton = page.getByRole('button', { name: 'Open navigation menu' });
+    await expect(menuButton).toBeVisible();
+    await menuButton.click();
+    const mobileNavigation = page.getByRole('navigation', { name: 'Mobile navigation' });
+    await expect(mobileNavigation.getByRole('button', { name: 'Sign out', exact: true }))
+      .toBeVisible({ timeout: 30_000 });
+  } else {
+    await expect(page.getByRole('button', { name: 'Sign out', exact: true }))
+      .toBeVisible({ timeout: 30_000 });
   }
-  await expect(authenticatedAccount).toBeVisible({ timeout: 20_000 });
 }
 
 async function navigate(page: Page, view: 'Create' | 'Review' | 'Discover' | 'Rankings' | 'Admin & governance'): Promise<void> {
