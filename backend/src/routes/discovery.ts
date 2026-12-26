@@ -47,19 +47,28 @@ const serializePublicQuiz = (id: string, data: FirebaseFirestore.DocumentData, n
         winner: toPublicInstantWinner(data.instantCompetition.winner),
       }
     : data.instantCompetition ?? null;
+  const isSafeHttps = (value: string): boolean => {
+    try {
+      const parsed = new URL(value);
+      return parsed.protocol === "https:" && !parsed.username && !parsed.password;
+    } catch {
+      return false;
+    }
+  };
   const sponsors = Array.isArray(data.sponsors)
     ? data.sponsors.filter((sponsor: unknown) => sponsor && typeof sponsor === "object" && !Array.isArray(sponsor))
       .map((sponsor: Record<string, unknown>) => ({
-        id: String(sponsor.id ?? ""),
-        name: String(sponsor.name ?? ""),
-        websiteUrl: String(sponsor.websiteUrl ?? ""),
-        logoUrl: String(sponsor.logoUrl ?? ""),
-        logoAssetId: String(sponsor.logoAssetId ?? ""),
-        logoStoragePath: String(sponsor.logoStoragePath ?? ""),
+        id: String(sponsor.id ?? "").trim(),
+        name: String(sponsor.name ?? "").trim().slice(0, 80),
+        websiteUrl: String(sponsor.websiteUrl ?? "").trim(),
+        logoUrl: String(sponsor.logoUrl ?? "").trim(),
+        logoAssetId: String(sponsor.logoAssetId ?? "").trim(),
+        logoStoragePath: String(sponsor.logoStoragePath ?? "").trim(),
         logoProvider: sponsor.logoProvider === "R2" ? "R2" : "",
       }))
       .filter((sponsor: { id: string; name: string; websiteUrl: string; logoUrl: string; logoProvider: string }) =>
-        Boolean(sponsor.id && sponsor.name && /^https:\/\//i.test(sponsor.websiteUrl) && /^https:\/\//i.test(sponsor.logoUrl) && sponsor.logoProvider === "R2"))
+        Boolean(sponsor.id && sponsor.name.length >= 2 && isSafeHttps(sponsor.websiteUrl) && isSafeHttps(sponsor.logoUrl) && sponsor.logoProvider === "R2"))
+      .slice(0, 10)
     : [];
   return {
     ...publicData,

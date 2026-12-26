@@ -62,24 +62,31 @@ async function signIn(page: Page, actor: Actor): Promise<void> {
 
 test("admin creates instant competition with zero-review acknowledgement, non-admin cannot see instant mode, and participant wins on first perfect completion", async ({
   browser,
-}) => {
+}, testInfo) => {
   test.setTimeout(180_000);
   process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
   process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
 
+  const contextOptions = {
+    viewport: testInfo.project.use.viewport,
+    isMobile: testInfo.project.use.isMobile,
+    hasTouch: testInfo.project.use.hasTouch,
+  };
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`.replace(/[^a-zA-Z0-9_-]/g, "_");
   const adminApp = initializeApp({ projectId: "demo-quizare" }, `quizare-instant-e2e-${suffix}`);
   const adminAuth = getAuth(adminApp);
   const db = getFirestore(adminApp);
   let adminActor: Actor | null = null;
   let participantActor: Actor | null = null;
+  let adminContext: Awaited<ReturnType<typeof browser.newContext>> | null = null;
+  let participantContext: Awaited<ReturnType<typeof browser.newContext>> | null = null;
 
   try {
     adminActor = await createActor(adminAuth, db, suffix, "admin");
     participantActor = await createActor(adminAuth, db, suffix, "participant");
 
     // 1. Admin opens Creator Studio and publishes an Admin Instant Competition
-    const adminContext = await browser.newContext();
+    adminContext = await browser.newContext(contextOptions);
     const adminPage = await adminContext.newPage();
     await signIn(adminPage, adminActor);
     await adminPage.goto("/create");
@@ -122,9 +129,10 @@ test("admin creates instant competition with zero-review acknowledgement, non-ad
     expect(match).toBeTruthy();
     const quizId = match![1]!;
     await adminContext.close();
+    adminContext = null;
 
     // 2. Non-admin participant opens Creator Studio -> cannot see instant mode
-    const participantContext = await browser.newContext();
+    participantContext = await browser.newContext(contextOptions);
     const participantPage = await participantContext.newPage();
     await signIn(participantPage, participantActor);
     await participantPage.goto("/create");
@@ -147,6 +155,11 @@ test("admin creates instant competition with zero-review acknowledgement, non-ad
     await expect(participantPage.getByTestId("start-live-challenge-button")).toBeVisible({ timeout: 20_000 });
     await participantPage.getByTestId("start-live-challenge-button").click();
 
+    // Entering the live arena presents the start confirmation screen before loading Question 1.
+    const arenaStartButton = participantPage.getByTestId("arena-start-button");
+    await expect(arenaStartButton).toBeVisible({ timeout: 20_000 });
+    await arenaStartButton.click();
+
     await expect(participantPage.getByText(/Which rule decides an Admin Instant Competition/i)).toBeVisible({ timeout: 20_000 });
     await participantPage.getByRole("button", { name: /First 100% perfect completion/i }).click();
 
@@ -160,7 +173,10 @@ test("admin creates instant competition with zero-review acknowledgement, non-ad
     await expect(participantPage.getByTestId("instant-competition-winner-card")).toBeVisible({ timeout: 20_000 });
     await expect(participantPage.getByTestId("instant-competition-winner-card")).toContainText("Instant Participant");
     await participantContext.close();
+    participantContext = null;
   } finally {
+    if (adminContext) await adminContext.close().catch(() => {});
+    if (participantContext) await participantContext.close().catch(() => {});
     if (adminActor) await adminAuth.deleteUser(adminActor.uid).catch(() => {});
     if (participantActor) await adminAuth.deleteUser(participantActor.uid).catch(() => {});
     await deleteApp(adminApp).catch(() => {});

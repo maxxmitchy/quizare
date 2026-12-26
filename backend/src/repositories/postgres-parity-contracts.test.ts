@@ -409,12 +409,245 @@ test("PostgreSQL signed provider webhook ingestion fails closed on unverified si
   assert.equal(payoutStatus, "RECONCILIATION_REQUIRED");
 });
 
-test("PostgreSQL migration files 0001..0019 are sequentially numbered, non-empty, and contain no destructive DROP TABLE statements", async () => {
+test("PostgreSQL FairPlay appeal repository enforces 7-day window, conflict of interest, immutability, and non-mutating manual correction procedure", async () => {
+  const appeals = new Map<string, Record<string, unknown>>();
+  const notifications: Record<string, unknown>[] = [];
+  let mutatedForbiddenTables = false;
+
+  const { pool } = createMockPool((sql, params) => {
+    if (/\b(INSERT|UPDATE|DELETE)\b.*\b(quiz_results|reward_payouts|reward_refunds|reward_funding)\b/i.test(sql)) {
+      mutatedForbiddenTables = true;
+    }
+    if (sql.includes("SELECT id FROM fairplay_disqualification_appeals WHERE attempt_id=$1")) {
+      const existing = Array.from(appeals.values()).find((row) => row.attempt_id === params[0]);
+      return { rows: existing ? [{ id: existing.id }] : [] };
+    }
+    if (sql.includes("INSERT INTO fairplay_disqualification_appeals")) {
+      const row = {
+        id: params[0],
+        attempt_id: params[1],
+        quiz_id: params[2],
+        user_id: params[3],
+        stage: "POST_DISQUALIFICATION_APPEAL",
+        status: "SUBMITTED",
+        reason: params[4],
+        evidence_references: JSON.parse(String(params[5])),
+        disqualification_reason: params[6],
+        disqualified_at_ms: params[7],
+        appeal_deadline_ms: params[8],
+        original_decision_by: params[9],
+        quiz_creator_id: params[10],
+        quiz_reviewer_id: params[11],
+        submitted_at_ms: params[12],
+        decided_at_ms: null,
+        decided_by: null,
+        decision_note: null,
+        correction_procedure: null,
+      };
+      appeals.set(String(params[0]), row);
+      return { rows: [row], rowCount: 1 };
+    }
+    if (sql.includes("SELECT * FROM fairplay_disqualification_appeals WHERE id=$1")) {
+      const row = appeals.get(String(params[0]));
+      return { rows: row ? [row] : [] };
+    }
+    if (sql.includes("UPDATE fairplay_disqualification_appeals")) {
+      const existing = appeals.get(String(params[0]))!;
+      const updated = {
+        ...existing,
+        status: params[1],
+        decided_at_ms: params[2],
+        decided_by: params[3],
+        decision_note: params[4],
+        correction_procedure: params[5] ? JSON.parse(String(params[5])) : null,
+      };
+      appeals.set(String(params[0]), updated);
+      return { rows: [updated], rowCount: 1 };
+    }
+    if (sql.includes("INSERT INTO user_notifications")) {
+      notifications.push({ id: params[0], userId: params[1], type: params[2] });
+      return { rows: [], rowCount: 1 };
+    }
+    return { rows: [], rowCount: 1 };
+  });
+
+  const { PostgresFairPlayAppealRepository } = await import("./postgres-fairplay-appeal.repository.js");
+  const repo = new PostgresFairPlayAppealRepository(pool);
+  const disqualifiedAt = 1_800_000_000_000;
+
+  // Expired window rejected
+  await assert.rejects(
+    () => repo.submitAppeal({
+      attemptId: "att-expired",
+      quizId: "quiz-1",
+      userId: "user-1",
+      reason: "Requesting an independent review after the appeal window closed.",
+      evidenceReferences: ["ev_ref_123456"],
+      disqualificationReason: "Excessive tab switching",
+      disqualifiedAtMs: disqualifiedAt,
+      originalDecisionBy: "mod-original",
+      quizCreatorId: "creator-1",
+      quizReviewerId: "reviewer-1",
+      nowMs: disqualifiedAt + 8 * 24 * 60 * 60 * 1000,
+    }),
+    (err: unknown) => Boolean(err && typeof err === "object" && "code" in err && err.code === "FAIRPLAY_APPEAL_EXPIRED"),
+  );
+
+  // Valid submission succeeds + emits participant notification
+  const submitted = await repo.submitAppeal({
+    attemptId: "att-1",
+    quizId: "quiz-1",
+    userId: "user-1",
+    reason: "My browser experienced an OS update banner that triggered a brief focus loss.",
+    evidenceReferences: ["ev_ref_diag_01"],
+    disqualificationReason: "Focus loss threshold exceeded",
+    disqualifiedAtMs: disqualifiedAt,
+    originalDecisionBy: "mod-original",
+    quizCreatorId: "creator-1",
+    quizReviewerId: "reviewer-1",
+    nowMs: disqualifiedAt + 3_600_000,
+  });
+  assert.equal(submitted.appeal.status, "SUBMITTED");
+  assert.equal(notifications.length, 1);
+
+  // Duplicate submission rejected
+  await assert.rejects(
+    () => repo.submitAppeal({
+      attemptId: "att-1",
+      quizId: "quiz-1",
+      userId: "user-1",
+      reason: "Submitting a second appeal for the same disqualified attempt.",
+      evidenceReferences: [],
+      disqualificationReason: "Focus loss threshold exceeded",
+      disqualifiedAtMs: disqualifiedAt,
+      originalDecisionBy: "mod-original",
+      quizCreatorId: "creator-1",
+      quizReviewerId: "reviewer-1",
+      nowMs: disqualifiedAt + 7_200_000,
+    }),
+    (err: unknown) => Boolean(err && typeof err === "object" && "code" in err && err.code === "FAIRPLAY_APPEAL_ALREADY_EXISTS"),
+  );
+
+  // Conflict of interest: original decision maker rejected
+  await assert.rejects(
+    () => repo.decideAppeal({
+      appealId: submitted.appeal.id,
+      actorUid: "mod-original",
+      outcome: "UPHELD",
+      note: "Attempted review by original decision maker should fail.",
+      nowMs: disqualifiedAt + 9_000_000,
+    }),
+    (err: unknown) => Boolean(err && typeof err === "object" && "code" in err && err.code === "FAIRPLAY_APPEAL_REVIEW_CONFLICT"),
+  );
+
+  // Independent moderator overturns -> produces explicit non-mutating correction procedure
+  const decided = await repo.decideAppeal({
+    appealId: submitted.appeal.id,
+    actorUid: "mod-independent",
+    outcome: "OVERTURNED_CORRECTION_REQUIRED",
+    note: "Verified evidence confirms involuntary OS prompt rather than unauthorized assistance.",
+    nowMs: disqualifiedAt + 10_000_000,
+  });
+  assert.equal(decided.appeal.status, "OVERTURNED_CORRECTION_REQUIRED");
+  assert.equal(decided.correctionProcedure.mutatedFinalizedResult, false);
+  assert.equal(decided.correctionProcedure.mutatedFinancialLedger, false);
+  assert.equal(decided.correctionProcedure.status, "MANUAL_CORRECTION_REQUIRED");
+  assert.equal(mutatedForbiddenTables, false);
+  assert.equal(notifications.length, 2);
+
+  // Immutability: second decision on terminal appeal is rejected
+  await assert.rejects(
+    () => repo.decideAppeal({
+      appealId: submitted.appeal.id,
+      actorUid: "mod-another",
+      outcome: "DISMISSED",
+      note: "Attempted modification of an already decided appeal.",
+      nowMs: disqualifiedAt + 12_000_000,
+    }),
+    (err: unknown) => Boolean(err && typeof err === "object" && "code" in err && err.code === "FAIRPLAY_APPEAL_ALREADY_DECIDED"),
+  );
+});
+
+test("PostgreSQL identity admin repository enforces RBAC, prevents self-lockout, and writes append-only audit events", async () => {
+  const auditEvents: Record<string, unknown>[] = [];
+  const { pool } = createMockPool((sql, params) => {
+    if (sql.includes("INSERT INTO identity_role_assignments")) {
+      return {
+        rows: [{
+          user_id: params[0],
+          roles: Array.isArray(params[1]) ? params[1] : ["PARTICIPANT"],
+          suspended: typeof params[1] === "boolean" ? params[1] : false,
+          suspension_reason: typeof params[2] === "string" ? params[2] : null,
+          updated_by: typeof params[1] === "boolean" ? params[3] : params[2],
+          updated_at_ms: typeof params[1] === "boolean" ? params[4] : params[3],
+        }],
+        rowCount: 1,
+      };
+    }
+    if (sql.includes("INSERT INTO identity_audit_events")) {
+      const event = {
+        id: params[0],
+        actor_uid: params[1],
+        actor_roles: params[2],
+        target_uid: params[3],
+        action: sql.includes("ROLE_ASSIGNMENT_UPDATED") ? "ROLE_ASSIGNMENT_UPDATED" : params[4],
+        summary: sql.includes("ROLE_ASSIGNMENT_UPDATED") ? params[4] : params[5],
+        reason: sql.includes("ROLE_ASSIGNMENT_UPDATED") ? params[5] : params[6],
+        metadata: JSON.parse(String(sql.includes("ROLE_ASSIGNMENT_UPDATED") ? params[6] : params[7])),
+        created_at_ms: sql.includes("ROLE_ASSIGNMENT_UPDATED") ? params[7] : params[8],
+      };
+      auditEvents.push(event);
+      return { rows: [event], rowCount: 1 };
+    }
+    return { rows: [], rowCount: 1 };
+  });
+
+  const { PostgresIdentityAdminRepository } = await import("./postgres-identity-admin.repository.js");
+  const repo = new PostgresIdentityAdminRepository(pool);
+
+  await assert.rejects(
+    () => repo.updateRoleAssignment({
+      actorUid: "mod-1",
+      actorRoles: ["MODERATOR"],
+      targetUid: "user-1",
+      nextRoles: ["REVIEWER"],
+      reason: "Unauthorized role escalation attempt",
+      nowMs: 1_800_000_000_000,
+    }),
+    (err: unknown) => Boolean(err && typeof err === "object" && "code" in err && err.code === "ADMIN_REQUIRED"),
+  );
+
+  await assert.rejects(
+    () => repo.updateRoleAssignment({
+      actorUid: "admin-1",
+      actorRoles: ["ADMIN"],
+      targetUid: "admin-1",
+      nextRoles: ["PARTICIPANT"],
+      reason: "Attempting to remove own admin claim",
+      nowMs: 1_800_000_000_000,
+    }),
+    (err: unknown) => Boolean(err && typeof err === "object" && "code" in err && err.code === "SELF_ADMIN_LOCKOUT"),
+  );
+
+  const result = await repo.updateRoleAssignment({
+    actorUid: "admin-1",
+    actorRoles: ["ADMIN"],
+    targetUid: "user-2",
+    nextRoles: ["PARTICIPANT", "REVIEWER"],
+    reason: "Approved independent question reviewer onboarding",
+    nowMs: 1_800_000_000_000,
+  });
+  assert.deepEqual(result.assignment.roles, ["PARTICIPANT", "REVIEWER"]);
+  assert.equal(auditEvents.length, 1);
+  assert.equal(result.auditEvent.action, "ROLE_ASSIGNMENT_UPDATED");
+});
+
+test("PostgreSQL migration files 0001..0020 are sequentially numbered, non-empty, and contain no destructive DROP TABLE statements", async () => {
   const migrationDir = new URL("../../migrations/", import.meta.url);
   const files = (await readdir(migrationDir))
     .filter((name) => /^\d{4}_[a-z0-9_-]+\.sql$/i.test(name))
     .sort();
-  assert.ok(files.length >= 19, `Expected at least 19 migrations, found ${files.length}`);
+  assert.ok(files.length >= 20, `Expected at least 20 migrations, found ${files.length}`);
 
   for (let i = 0; i < files.length; i += 1) {
     const file = files[i]!;

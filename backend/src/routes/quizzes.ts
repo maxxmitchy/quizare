@@ -1213,12 +1213,21 @@ quizzesRouter.put("/:quizId/sponsors", asyncRoute(async (req, res) => {
   const user = actor(req), quizId = String(req.params.quizId ?? ""), raw = req.body?.sponsors;
   if (!Array.isArray(raw) || raw.length > 10) return fail(res, 400, "INVALID_SPONSORS", "Add no more than 10 sponsors.");
   const sponsors: Array<{ id: string; name: string; websiteUrl: string; logoUrl: string; logoAssetId: string; logoStoragePath: string; logoProvider: "R2" }> = [];
+  const seenNames = new Set<string>();
+  const seenWebsites = new Set<string>();
   for (const item of raw) {
     if (!isRecord(item)) return fail(res, 400, "INVALID_SPONSORS", "Each sponsor needs a name, website and uploaded logo.");
     const id = sponsorClean(item.id, 80), name = sponsorClean(item.name, 80), websiteUrl = sponsorClean(item.websiteUrl, 2048), logoUrl = sponsorClean(item.logoUrl, 2048), logoAssetId = sponsorClean(item.logoAssetId, 80), logoStoragePath = sponsorClean(item.logoStoragePath, 300);
     let parsed: URL | null = null; try { parsed = new URL(websiteUrl); } catch { /* invalid */ }
     const storageConfig = sponsorStorageConfig();
     if (!/^[A-Za-z0-9_-]{1,80}$/.test(id) || name.length < 2 || !parsed || parsed.protocol !== "https:" || parsed.username || parsed.password || !/^[a-f0-9-]{36}$/i.test(logoAssetId) || !isSponsorLogoKeyForId(logoStoragePath, logoAssetId) || item.logoProvider !== "R2" || !storageConfig || logoUrl !== getR2PublicUrl(logoStoragePath, storageConfig)) return fail(res, 400, "INVALID_SPONSORS", "Each sponsor needs a valid name, HTTPS website and verified logo.");
+    const normalizedName = name.toLocaleLowerCase();
+    const normalizedWebsite = `${parsed.origin}${parsed.pathname.replace(/\/+$/, "")}${parsed.search}`.toLocaleLowerCase();
+    if (seenNames.has(normalizedName) || seenWebsites.has(normalizedWebsite)) {
+      return fail(res, 400, "DUPLICATE_SPONSOR", "Duplicate sponsors are not allowed. Each sponsor must have a unique name and website.");
+    }
+    seenNames.add(normalizedName);
+    seenWebsites.add(normalizedWebsite);
     sponsors.push({ id, name, websiteUrl, logoUrl, logoAssetId, logoStoragePath, logoProvider: "R2" });
   }
   const quizRef = adminDb.collection("quizzes").doc(quizId);

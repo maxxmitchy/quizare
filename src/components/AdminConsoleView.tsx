@@ -13,7 +13,8 @@ import {
   fetchAdminRewardPayouts, releaseAdminRewardPayout, requeryAdminRewardPayout,
   fetchAdminRewardRefunds, expireRewardChallenges, releaseAdminRewardRefund, confirmAdminRewardRefund, fetchAdminRewardReconciliation, fetchAdminCampaignOversight,
   fetchAdminRewardDisputes, decideAdminRewardDispute, fetchAdminRewardObligations, fetchAdminAuditHistoryPage,
-  type ApiProgressionAccount, type ApiAdminUser, type ApiCategoryProposal, type ApiAdminTransaction, type ApiProgressionRuleset, type ApiRewardPayoutQueueItem, type ApiRewardRefundQueueItem, type ApiRewardReconciliationPage, type ApiCampaignOversightPage, type ApiRewardDispute, type ApiRewardObligation,
+  fetchOperationsDiagnostics,
+  type ApiProgressionAccount, type ApiAdminUser, type ApiCategoryProposal, type ApiAdminTransaction, type ApiProgressionRuleset, type ApiRewardPayoutQueueItem, type ApiRewardRefundQueueItem, type ApiRewardReconciliationPage, type ApiCampaignOversightPage, type ApiRewardDispute, type ApiRewardObligation, type ApiOperationsDiagnostics,
 } from '../services/quizareApi';
 
 type ManagedRole = ApiAdminUser['roles'][number];
@@ -26,7 +27,8 @@ export const AdminConsoleView: React.FC = () => {
   const isAdmin = isFirebaseAuthenticated && (currentUser?.roles.includes('ADMIN') ?? false);
   const isModerator = isFirebaseAuthenticated && (currentUser?.roles.includes('MODERATOR') ?? false);
   const isReviewer = isFirebaseAuthenticated && (currentUser?.roles.includes('REVIEWER') ?? false) && !isModerator && !isAdmin;
-  const [tab, setTab] = useState<'users' | 'categories' | 'transactions' | 'audit' | 'progression' | 'master-questions' | 'question-taxonomy' | 'homepage' | 'reward-payouts' | 'reward-refunds' | 'reward-operations' | 'reward-reconciliation' | 'campaign-oversight' | 'disputes' | 'obligations' | 'learn-studio'>(isReviewer ? 'master-questions' : 'users');
+  const [tab, setTab] = useState<'users' | 'categories' | 'transactions' | 'audit' | 'progression' | 'master-questions' | 'question-taxonomy' | 'homepage' | 'reward-payouts' | 'reward-refunds' | 'reward-operations' | 'reward-reconciliation' | 'campaign-oversight' | 'disputes' | 'obligations' | 'operations-diagnostics' | 'learn-studio'>(isReviewer ? 'master-questions' : 'users');
+  const [opsDiagnostics, setOpsDiagnostics] = useState<ApiOperationsDiagnostics | null>(null);
   const [members, setMembers] = useState<ApiAdminUser[]>([]);
   const [memberSearch, setMemberSearch] = useState('');
   const [memberNextCursor, setMemberNextCursor] = useState<string | null>(null);
@@ -91,14 +93,19 @@ export const AdminConsoleView: React.FC = () => {
         return;
       }
       if (!isAdmin) {
-        const nextProposals = await fetchCategoryProposals();
+        const [nextProposals, nextOps] = await Promise.all([
+          fetchCategoryProposals(),
+          fetchOperationsDiagnostics().catch(() => null),
+        ]);
         setProposals(nextProposals.proposals); setProposalNextCursor(nextProposals.nextCursor);
+        setOpsDiagnostics(nextOps);
         setMembers([]); setAudit([]); setTransactions([]); setRewardPayouts([]); setRewardRefunds([]); setDisputes([]); setObligations([]);
         return;
       }
-      const [nextMembers, nextProposals, nextAudit, nextTransactions, nextRulesets, progressionStatus, nextRewardPayouts, nextRewardRefunds, nextRewardReconciliation, nextCampaignOversight, nextDisputes, nextObligations] = await Promise.all([fetchAdminUsers(), fetchCategoryProposals(), fetchAdminAuditHistoryPage(), fetchAdminTransactions(), fetchProgressionRulesets(), fetchProgressionAdminStatus(), fetchAdminRewardPayouts(), fetchAdminRewardRefunds(), fetchAdminRewardReconciliation(), fetchAdminCampaignOversight(), fetchAdminRewardDisputes(), fetchAdminRewardObligations()]);
+      const [nextMembers, nextProposals, nextAudit, nextTransactions, nextRulesets, progressionStatus, nextRewardPayouts, nextRewardRefunds, nextRewardReconciliation, nextCampaignOversight, nextDisputes, nextObligations, nextOps] = await Promise.all([fetchAdminUsers(), fetchCategoryProposals(), fetchAdminAuditHistoryPage(), fetchAdminTransactions(), fetchProgressionRulesets(), fetchProgressionAdminStatus(), fetchAdminRewardPayouts(), fetchAdminRewardRefunds(), fetchAdminRewardReconciliation(), fetchAdminCampaignOversight(), fetchAdminRewardDisputes(), fetchAdminRewardObligations(), fetchOperationsDiagnostics().catch(() => null)]);
       setMembers(nextMembers.users); setMemberNextCursor(nextMembers.nextCursor); setProposals(nextProposals.proposals); setProposalNextCursor(nextProposals.nextCursor); setAudit(nextAudit.entries); setAuditNextCursor(nextAudit.nextCursor);
       setTransactions(nextTransactions.transactions); setTransactionNextCursor(nextTransactions.nextCursor); setRulesets(nextRulesets); setRewardPayouts(nextRewardPayouts); setRewardRefunds(nextRewardRefunds); setRewardReconciliation(nextRewardReconciliation); setCampaignOversight(nextCampaignOversight); setDisputes(nextDisputes.disputes); setDisputeNextCursor(nextDisputes.nextCursor); setObligations(nextObligations.rows); setObligationNextCursor(nextObligations.nextCursor);
+      setOpsDiagnostics(nextOps);
       setProgressionEnabled(progressionStatus.enabled); setProgressionActiveRulesetId(progressionStatus.activeRulesetId);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to load trusted administration data.');
@@ -431,9 +438,11 @@ export const AdminConsoleView: React.FC = () => {
     ...refundAttention.map((item) => ({ id: item.quizId, title: item.title, type: 'Refund', status: item.refund?.status ?? 'UNKNOWN', amount: item.amountMinor, currency: item.currency })),
   ];
   const categoryTab = { id: 'categories' as const, label: `Category proposals (${proposals.filter((item) => item.status === 'PENDING').length})` };
+  const opsDiagnosticsTab = { id: 'operations-diagnostics' as const, label: `Operations health (${opsDiagnostics?.overallStatus ?? '—'})` };
   const tabs = isAdmin ? [
     { id: 'users' as const, label: `Users (${members.length})` },
     categoryTab,
+    opsDiagnosticsTab,
     { id: 'transactions' as const, label: `Ledger (${transactions.length})` },
     { id: 'reward-operations' as const, label: `Reward overview (${rewardAttention.length} attention)` },
     { id: 'reward-reconciliation' as const, label: `Financial reconciliation (${rewardReconciliation?.issueCount ?? '—'})` },
@@ -448,7 +457,7 @@ export const AdminConsoleView: React.FC = () => {
     { id: 'master-questions' as const, label: 'Master question pool' },
     { id: 'question-taxonomy' as const, label: 'Question taxonomy' },
     { id: 'learn-studio' as const, label: 'Learn Studio' },
-  ] : isReviewer ? [{ id: 'master-questions' as const, label: 'Master question review' }] : [categoryTab];
+  ] : isReviewer ? [{ id: 'master-questions' as const, label: 'Master question review' }] : [categoryTab, opsDiagnosticsTab];
 
   return (
     <main className="quizare-workspace mx-auto w-full max-w-[1100px] px-4 py-7 sm:px-6 sm:py-9 space-y-7">
@@ -777,6 +786,55 @@ export const AdminConsoleView: React.FC = () => {
         <div className="grid grid-cols-3 gap-2 text-xs"><div className="rounded-xl border border-neutral-200 bg-white p-3 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-neutral-500">Reconciliation</p><p className="mt-1 text-xl font-semibold">{obligations.filter((item) => item.attention === 'RECONCILIATION_REQUIRED').length}</p></div><div className="rounded-xl border border-neutral-200 bg-white p-3 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-neutral-500">Over 24 hours</p><p className="mt-1 text-xl font-semibold">{obligations.filter((item) => item.attention === 'OLDER_THAN_24_HOURS').length}</p></div><div className="rounded-xl border border-neutral-200 bg-white p-3 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-neutral-500">Follow-up</p><p className="mt-1 text-xl font-semibold">{obligations.filter((item) => item.attention === 'FOLLOW_UP').length}</p></div></div>
         <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]">{obligations.map((item) => <article key={item.kind + item.quizId} className="space-y-2 border-b border-neutral-100 p-4 text-xs last:border-0 dark:border-neutral-800"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold text-neutral-950 dark:text-white">{item.title} · {item.kind}</p><p className="mt-1 text-[11px] text-neutral-500">{item.quizId} · {item.status} · {item.ageHours === null ? 'Age unavailable' : item.ageHours + 'h since last update'}</p></div><p className="font-semibold">{formatMinorCurrency(item.amountMinor, item.currency)}</p></div><p className="text-neutral-600 dark:text-neutral-300">{item.guidance}</p><p className="text-[10px] text-neutral-500">Provider reference {item.providerReferencePresent ? 'recorded' : 'missing'} · {item.attention.replaceAll('_', ' ')}</p></article>)}{!obligations.length && <p className="p-5 text-xs text-neutral-500">No unresolved payout or refund obligations were found in the loaded page.</p>}</div>
         {obligationNextCursor && <div className="flex justify-end"><button type="button" disabled={busy} onClick={() => void loadNextObligationPage()} className="rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold dark:border-neutral-700">Load next obligation page</button></div>}
+      </section>}
+
+      {tab === 'operations-diagnostics' && (isAdmin || isModerator) && <section className="space-y-4" data-testid="operations-diagnostics-panel">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-neutral-950 dark:text-white">Operational diagnostics (read-only)</h2>
+            <p className="mt-1 text-xs text-neutral-500">Bounded sample across Firestore reliability queues. Strictly read-only, PII-redacted, with live money disabled.</p>
+          </div>
+          <button type="button" onClick={() => void refresh()} disabled={busy} className="rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold dark:border-neutral-700">{busy ? 'Refreshing…' : 'Refresh diagnostics'}</button>
+        </div>
+        {opsDiagnostics ? <>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="quizare-stat-card rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]">
+              <p className="text-[11px] text-neutral-500">Overall status</p>
+              <p className={`mt-1 text-sm font-semibold ${opsDiagnostics.overallStatus === 'CRITICAL' ? 'text-red-700 dark:text-red-400' : opsDiagnostics.overallStatus === 'ATTENTION' ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-400'}`}>{opsDiagnostics.overallStatus}</p>
+            </div>
+            <div className="quizare-stat-card rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]">
+              <p className="text-[11px] text-neutral-500">Datastore authority</p>
+              <p className="mt-1 text-sm font-semibold">{opsDiagnostics.datastoreAuthority}</p>
+            </div>
+            <div className="quizare-stat-card rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]">
+              <p className="text-[11px] text-neutral-500">PII & financial redaction</p>
+              <p className="mt-1 text-sm font-semibold text-emerald-700 dark:text-emerald-400">Enforced</p>
+            </div>
+            <div className="quizare-stat-card rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]">
+              <p className="text-[11px] text-neutral-500">Sample limit</p>
+              <p className="mt-1 text-sm font-semibold tabular-nums">{opsDiagnostics.sampleLimitPerCollection} / collection</p>
+            </div>
+          </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            {Object.values(opsDiagnostics.signals).map((signal) => (
+              <article key={signal.id} className="space-y-2 rounded-xl border border-neutral-200 bg-white p-4 text-xs dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h3 className="font-semibold text-neutral-950 dark:text-white">{signal.label}</h3>
+                    <p className="mt-0.5 text-[11px] text-neutral-500">
+                      Count: <strong className="tabular-nums text-neutral-800 dark:text-neutral-200">{signal.count}</strong>
+                      {signal.oldestAgeMinutes !== null ? ` · Oldest: ${signal.oldestAgeMinutes}m` : ''}
+                    </p>
+                  </div>
+                  <span className={`rounded-md px-2 py-1 text-[10px] font-semibold ${signal.status === 'CRITICAL' ? 'bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300' : signal.status === 'ATTENTION' || signal.status === 'UNAVAILABLE' ? 'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'}`}>{signal.status}</span>
+                </div>
+                {signal.errorCode && <p className="font-mono text-[11px] text-amber-700 dark:text-amber-300">{signal.errorCode}</p>}
+                <p className="leading-5 text-neutral-600 dark:text-neutral-300">{signal.recoveryGuidance}</p>
+                {signal.sampleIds.length > 0 && <p className="break-all font-mono text-[10px] text-neutral-500">Opaque IDs: {signal.sampleIds.join(', ')}</p>}
+              </article>
+            ))}
+          </div>
+        </> : <p className="rounded-xl border border-neutral-200 bg-white p-5 text-xs text-neutral-500 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]">Operational diagnostics are currently unavailable. Use Refresh diagnostics to retry.</p>}
       </section>}
 
       {tab === 'audit' && <section className="space-y-3">

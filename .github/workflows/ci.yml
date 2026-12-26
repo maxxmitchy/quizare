@@ -118,12 +118,16 @@ jobs:
           VITE_FIREBASE_APP_ID: ci-build-placeholder-app
 
   browser:
-    name: Playwright responsive browser tests
+    name: Playwright (${{ matrix.project }})
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium-desktop, chromium-tablet, chromium-mobile]
     concurrency:
-      group: quizare-ci-browser-${{ github.ref }}
+      group: quizare-ci-browser-${{ matrix.project }}-${{ github.ref }}
       cancel-in-progress: false
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -135,27 +139,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Install frontend dependencies
+      - name: Install frontend dependencies (including locked Playwright devDependency)
         run: npm install --no-audit --no-fund
-      - name: Install ephemeral Playwright runner without re-resolving the app dependency tree
-        run: |
-          set -euo pipefail
-          npm pack --silent @playwright/test@1.56.1
-          npm pack --silent playwright@1.56.1
-          npm pack --silent playwright-core@1.56.1
-          mkdir -p node_modules/@playwright/test node_modules/playwright node_modules/playwright-core node_modules/.bin
-          tar -xzf playwright-test-1.56.1.tgz -C node_modules/@playwright/test --strip-components=1
-          tar -xzf playwright-1.56.1.tgz -C node_modules/playwright --strip-components=1
-          tar -xzf playwright-core-1.56.1.tgz -C node_modules/playwright-core --strip-components=1
-          ln -sf ../playwright/cli.js node_modules/.bin/playwright
-          rm -f playwright-test-1.56.1.tgz playwright-1.56.1.tgz playwright-core-1.56.1.tgz
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
-      - name: Upload browser diagnostics
+      - name: Install Chromium browser binary and system deps
+        run: npx playwright install --with-deps chromium
+      - name: Run full Playwright suite for ${{ matrix.project }}
+        run: npm run test:e2e -- --project=${{ matrix.project }}
+      - name: Upload browser diagnostics (${{ matrix.project }})
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: quizare-playwright-report
+          name: quizare-playwright-report-${{ matrix.project }}
           path: |
             playwright-report/
             test-results/

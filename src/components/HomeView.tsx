@@ -234,7 +234,7 @@ export const HomeView: React.FC = () => {
       <section className="relative isolate overflow-hidden bg-[var(--quizare-brand-ink)] text-white">
         <div className="absolute inset-0 opacity-70"><ChallengeArt quiz={featured ?? undefined} /></div>
         <div className="absolute inset-0 bg-gradient-to-r from-[var(--quizare-brand-deep)] via-[var(--quizare-brand-deep)]/95 to-[var(--quizare-brand-deep)]/55" />
-        <div className="relative mx-auto grid min-h-[340px] max-w-[1240px] items-center gap-5 px-4 py-6 sm:px-6 sm:py-8 lg:min-h-[460px] lg:grid-cols-[1.08fr_0.92fr] lg:px-10 lg:py-12">
+        <div className="relative mx-auto grid min-h-[340px] max-w-[1240px] items-center gap-10 px-4 py-7 sm:px-6 sm:py-9 lg:min-h-[460px] lg:grid-cols-[1.08fr_0.92fr] lg:gap-8 lg:px-10 lg:py-12">
           <div className="max-w-2xl">
             <h1 className="max-w-2xl font-display text-[1.5rem] font-semibold leading-[1.16] tracking-[-0.03em] sm:text-[1.75rem] lg:text-[1.875rem]">Where professionals come together <span className="text-[var(--quizare-accent-ink)]">through knowledge.</span></h1>
             <p className="mt-3 max-w-lg text-[13px] leading-5 text-white/70 sm:text-sm">Learn. Participate. Grow.</p>
@@ -249,11 +249,11 @@ export const HomeView: React.FC = () => {
             </div>
           </div>
           <div className="relative mx-auto w-full max-w-[480px] lg:ml-auto">
-            <div className="absolute -inset-5 rounded-[2rem] border border-[var(--quizare-accent-ink)]/15 rotate-3" />
+            <div className="pointer-events-none absolute -inset-3 hidden rounded-[2rem] border border-[var(--quizare-accent-ink)]/15 rotate-2 sm:block" />
             <div className="relative overflow-hidden rounded-[1.8rem] border border-white/15 bg-[var(--quizare-brand-deepest)] p-4 shadow-2xl shadow-black/40 sm:p-5">
               <FeaturedQuizCard quiz={featured} onOpen={(quizId) => navigate('quiz-details', quizId)} onBrowse={() => navigate('discover')} />
             </div>
-            <div className="absolute -bottom-6 -left-5 hidden items-center gap-3 rounded-xl border border-white/10 bg-[var(--quizare-brand-mid)] px-4 py-3 shadow-xl sm:flex"><div className="grid h-9 w-9 place-items-center rounded-lg bg-[var(--quizare-accent-ink)]/15 text-[var(--quizare-accent-ink)]"><Clock3 className="h-4 w-4" /></div><div><p className="text-[11px] font-bold text-white">Focused participation</p><p className="text-[11px] text-white/45">One question at a time</p></div></div>
+            <div className="pointer-events-none absolute -bottom-6 right-5 hidden items-center gap-3 rounded-xl border border-white/15 bg-[var(--quizare-brand-mid)] px-4 py-2.5 shadow-xl sm:flex"><div className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--quizare-accent-ink)]/15 text-[var(--quizare-accent-ink)]"><Clock3 className="h-4 w-4" /></div><div><p className="text-[11px] font-bold text-white">Focused participation</p><p className="text-[11px] text-white/60">One question at a time</p></div></div>
           </div>
         </div>
       </section>

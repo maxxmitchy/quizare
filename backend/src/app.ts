@@ -26,6 +26,7 @@ import { rewardRefundRouter } from "./routes/reward-refunds.js";
 import { rewardReconciliationRouter } from "./routes/reward-reconciliation.js";
 import { campaignOversightRouter } from "./routes/campaign-oversight.js";
 import { rewardGovernanceRouter } from "./routes/reward-governance.js";
+import { operationsDiagnosticsRouter } from "./routes/operations-diagnostics.js";
 
 export type AppDependencies = {
   firestoreReadinessProbe?: FirestoreReadinessProbe;
@@ -114,7 +115,7 @@ export function mountQuizareApi(
     ) {
       cors({
         origin: true,
-        methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allowedHeaders: ["Authorization", "Content-Type", "Idempotency-Key"],
         maxAge: 600,
       })(req, res, next);
@@ -161,6 +162,7 @@ export function mountQuizareApi(
   app.use("/v1/attempts", attemptsRouter);
   app.use("/v1/results", resultsRouter);
   app.use("/v1/admin", adminRouter);
+  app.use("/v1/admin/operations", operationsDiagnosticsRouter);
   app.use("/v1/admin/learn", learnContentRouter);
   app.use("/v1/progression", progressionRouter);
   app.use("/v1/question-bank", questionBankRouter);

@@ -135,9 +135,10 @@ export const Navbar: React.FC = () => {
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen((o) => !o)}
-            className="ui-nav-menu-button inline-flex h-11 w-11 items-center justify-center rounded-lg border"
+            className="ui-nav-menu-button inline-flex h-11 w-11 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border lg:h-9 lg:w-auto lg:gap-2 lg:px-3.5"
           >
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}<span className="hidden text-xs font-semibold lg:inline">Workspaces</span>
+            {mobileOpen ? <X className="h-4 w-4 lg:h-4 lg:w-4" /> : <Menu className="h-4 w-4 lg:h-4 lg:w-4" />}
+            <span className="hidden text-xs font-semibold lg:inline">Workspaces</span>
           </button>
         </div>
       </div>

@@ -504,6 +504,89 @@ export async function submitFairPlayAppealThroughApi(attemptId: string, reason: 
   });
 }
 
+export type ApiFairPlayAppealOutcome = "UPHELD" | "OVERTURNED_CORRECTION_REQUIRED" | "DISMISSED";
+export type ApiFairPlayAppealStatus = "SUBMITTED" | ApiFairPlayAppealOutcome;
+
+export interface ApiFairPlayDisqualificationAppeal {
+  id: string;
+  attemptId: string;
+  quizId: string;
+  quizTitle: string;
+  participantId: string;
+  participantName: string;
+  originalDecisionBy: string;
+  originalDecisionNote: string;
+  disqualifiedAtMs: number;
+  deadlineAtMs: number;
+  status: ApiFairPlayAppealStatus;
+  reason: string;
+  evidenceReferences: string[];
+  submittedAtMs: number;
+  canCurrentActorDecide?: boolean;
+  decision: null | {
+    outcome: ApiFairPlayAppealOutcome;
+    reason: string;
+    reviewedBy: string;
+    reviewedByName: string;
+    decidedAtMs: number;
+    correctionProcedure: {
+      required: boolean;
+      status: "NOT_REQUIRED" | "MANUAL_CORRECTION_REQUIRED";
+      mutatedFinalizedResult: false;
+      mutatedFinancialLedger: false;
+      guidance: string;
+    };
+  };
+}
+
+export async function submitFairPlayDisqualificationAppeal(
+  attemptId: string,
+  reason: string,
+  evidenceReferences: string[] = [],
+): Promise<{ appeal: ApiFairPlayDisqualificationAppeal; message: string }> {
+  return apiRequest(`/v1/results/attempts/${encodeURIComponent(attemptId)}/disqualification-appeal`, {
+    method: "POST",
+    body: JSON.stringify({ reason, evidenceReferences }),
+  });
+}
+
+export async function fetchMyFairPlayDisqualificationAppeals(quizId?: string): Promise<ApiFairPlayDisqualificationAppeal[]> {
+  const params = new URLSearchParams();
+  if (quizId) params.set("quizId", quizId);
+  const query = params.toString();
+  const response = await apiRequest<{ appeals?: ApiFairPlayDisqualificationAppeal[] }>(
+    `/v1/results/fairplay-appeals/mine${query ? `?${query}` : ""}`,
+  );
+  return Array.isArray(response?.appeals) ? response.appeals : [];
+}
+
+export async function fetchFairPlayDisqualificationAppealsQueue(
+  status?: ApiFairPlayAppealStatus | "",
+  cursor?: string | null,
+): Promise<{ appeals: ApiFairPlayDisqualificationAppeal[]; nextCursor: string | null }> {
+  const params = new URLSearchParams({ limit: "50" });
+  if (status) params.set("status", status);
+  if (cursor) params.set("cursor", cursor);
+  const response = await apiRequest<{ appeals?: ApiFairPlayDisqualificationAppeal[]; nextCursor?: string | null }>(
+    `/v1/results/fairplay-appeals?${params.toString()}`,
+  );
+  return {
+    appeals: Array.isArray(response?.appeals) ? response.appeals : [],
+    nextCursor: response?.nextCursor ?? null,
+  };
+}
+
+export async function decideFairPlayDisqualificationAppeal(
+  appealId: string,
+  outcome: ApiFairPlayAppealOutcome,
+  reason: string,
+): Promise<{ appealId: string; status: ApiFairPlayAppealOutcome; message: string }> {
+  return apiRequest(`/v1/results/fairplay-appeals/${encodeURIComponent(appealId)}/decide`, {
+    method: "POST",
+    body: JSON.stringify({ outcome, reason }),
+  });
+}
+
 export async function fetchMyResults(quizId?: string): Promise<ApiModerationResult[]> {
   const results: ApiModerationResult[] = [];
   const seen = new Set<string>();
@@ -1447,3 +1530,44 @@ export async function fetchAdminAuditHistoryPage(params: {
   Object.entries(params).forEach(([key, value]) => { if (value) query.set(key, value); });
   return apiRequest<ApiAdminAuditPage>(`/v1/admin/audit-history?${query.toString()}`);
 }
+
+export type ApiDiagnosticSignalStatus = "HEALTHY" | "ATTENTION" | "CRITICAL" | "UNAVAILABLE";
+
+export interface ApiOperationalSignal {
+  id: string;
+  label: string;
+  status: ApiDiagnosticSignalStatus;
+  count: number;
+  oldestAgeMinutes: number | null;
+  sampleIds: string[];
+  errorCode: string | null;
+  recoveryGuidance: string;
+}
+
+export interface ApiOperationsDiagnostics {
+  generatedAtMs: number;
+  readOnly: true;
+  piiRedacted: true;
+  liveMoneyEnabled: false;
+  datastoreAuthority: "FIRESTORE";
+  scope: "BOUNDED_RECENT_SAMPLE";
+  sampleLimitPerCollection: number;
+  overallStatus: ApiDiagnosticSignalStatus;
+  signals: {
+    pendingFinalizations: ApiOperationalSignal;
+    expiredLeases: ApiOperationalSignal;
+    failedAttempts: ApiOperationalSignal;
+    fundingBacklog: ApiOperationalSignal;
+    payoutAndRefundBacklog: ApiOperationalSignal;
+    unknownProviderOutcomes: ApiOperationalSignal;
+    deferredEvents: ApiOperationalSignal;
+    unresolvedFairPlayCases: ApiOperationalSignal;
+    failedNotificationDelivery: ApiOperationalSignal;
+    backgroundOperationStatus: ApiOperationalSignal;
+  };
+}
+
+export async function fetchOperationsDiagnostics(): Promise<ApiOperationsDiagnostics> {
+  return apiRequest<ApiOperationsDiagnostics>("/v1/admin/operations/diagnostics");
+}
+

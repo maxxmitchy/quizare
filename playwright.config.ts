@@ -16,7 +16,10 @@ export default defineConfig({
   timeout: 30_000,
   expect: { timeout: 7_500 },
   use: {
-    baseURL,
+    baseURL: process.env.PLAYWRIGHT_BASE_URL || baseURL,
+    ...(process.env.PLAYWRIGHT_EXECUTABLE_PATH
+      ? { launchOptions: { executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH } }
+      : {}),
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
@@ -26,25 +29,29 @@ export default defineConfig({
     { name: 'chromium-tablet', use: { ...devices['iPad (gen 7)'], browserName: 'chromium' } },
     { name: 'chromium-mobile', use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
   ],
-  webServer: {
-    command: 'firebase emulators:exec --project demo-quizare --only auth,firestore "npm run dev -- --host 127.0.0.1 --port 3000"',
-    url: baseURL,
-    reuseExistingServer: false,
-    timeout: 180_000,
-    env: {
-      ...inheritedEnv,
-      NODE_ENV: 'development',
-      QUIZARE_E2E: 'true',
-      FIREBASE_PROJECT_ID: 'demo-quizare',
-      FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099',
-      FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080',
-      VITE_QUIZARE_E2E: 'true',
-      VITE_QUIZARE_API_URL: '',
-      VITE_FIREBASE_FIRESTORE_DATABASE_ID: '(default)',
-      VITE_FIREBASE_API_KEY: 'demo-api-key',
-      VITE_FIREBASE_AUTH_DOMAIN: 'demo-quizare.firebaseapp.com',
-      VITE_FIREBASE_PROJECT_ID: 'demo-quizare',
-      VITE_FIREBASE_APP_ID: '1:123456789:web:quizare-e2e',
-    },
-  },
+  ...(process.env.PLAYWRIGHT_SKIP_WEBSERVER === 'true'
+    ? {}
+    : {
+        webServer: {
+          command: 'firebase emulators:exec --project demo-quizare --only auth,firestore "npm run dev -- --host 127.0.0.1 --port 3000"',
+          url: baseURL,
+          reuseExistingServer: false,
+          timeout: 180_000,
+          env: {
+            ...inheritedEnv,
+            NODE_ENV: 'development',
+            QUIZARE_E2E: 'true',
+            FIREBASE_PROJECT_ID: 'demo-quizare',
+            FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099',
+            FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080',
+            VITE_QUIZARE_E2E: 'true',
+            VITE_QUIZARE_API_URL: '',
+            VITE_FIREBASE_FIRESTORE_DATABASE_ID: '(default)',
+            VITE_FIREBASE_API_KEY: 'demo-api-key',
+            VITE_FIREBASE_AUTH_DOMAIN: 'demo-quizare.firebaseapp.com',
+            VITE_FIREBASE_PROJECT_ID: 'demo-quizare',
+            VITE_FIREBASE_APP_ID: '1:123456789:web:quizare-e2e',
+          },
+        },
+      }),
 });

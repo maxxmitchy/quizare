@@ -343,3 +343,15 @@ The aggregate-only reconciliation snapshot now has a read-only operator entry po
 | 4-account witnessed free-entry pilot rehearsal | Operator / Owner | **NOT RUN** | Execute 4-role pilot and sign GO/NO-GO decision record |
 | Dedicated VPS + PostgreSQL cutover | Operator / Owner | **NOT AUTHORIZED** | Complete remaining Firestore-coupled domain adapters, live census, costed VPS plan and staged cutover rehearsal |
 
+### Final engineering hardening update — 26 December 2026
+
+- **Code-owned deliverables completed & verified in sandbox:**
+  - FairPlay second-stage independent post-disqualification appeal workflow (`fairplay_appeals`, `user_notifications`, 7-day deadline, conflict-of-interest checks, immutable decisions, non-mutating manual correction procedure).
+  - End-to-end sponsor workflow hardening (`PUT` CORS fix, duplicate detection, broken-logo unmount fallback, mobile safety, Playwright coverage).
+  - Read-only, PII-redacted operational diagnostics (`GET /v1/admin/operations/diagnostics` + Admin Console panel) covering all 10 required reliability signals.
+  - Engineering-only PostgreSQL migration `0020_fairplay_appeals_notifications_and_identity.sql`, `PostgresFairPlayAppealRepository`, `PostgresIdentityAdminRepository`, and expanded parity contract tests (`0001`–`0020`). Zero dual writes; Firestore remains sole production datastore.
+  - Parallel non-cancelling Playwright CI matrix (`chromium-desktop`, `chromium-tablet`, `chromium-mobile`) and screenshot-led visual audit across `320px–1440px` in Light and Dark themes (`docs/UI_UX_AUDIT.md`).
+- **New Firestore root namespaces to include in rules deployment & future live census:** `fairplay_appeals` (server-only, client read/write denied) and `user_notifications` (owner-only client read, server-only write).
+- **Operator/owner decision:** Production release, external free-entry pilot, Reward Challenge activation, live money movement, and PostgreSQL cutover all remain **NO-GO** until owner-owned CI, rules deployment, live runtime inspection, backup/restore, alerting, legal/NDPA sign-off, and 4-account pilot rehearsal gates are completed and signed.
+
+

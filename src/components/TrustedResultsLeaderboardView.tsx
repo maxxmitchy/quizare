@@ -8,8 +8,11 @@ import { canAccessPlatformOversight } from "../domain/view-access";
 import {
   closeCompetitionForResults, fetchMyResults, fetchMyChallengeDisputes, fetchResultReviewWorkspace, submitFairPlayAppealThroughApi, submitChallengeDispute,
   fetchVerifiedLeaderboard, finalizeCompetitionResults, resolveCompetitionTie,
-  reviewParticipantResult, type ApiLeaderboardEntry, type ApiModerationResult,
+  reviewParticipantResult, submitFairPlayDisqualificationAppeal, fetchMyFairPlayDisqualificationAppeals,
+  fetchFairPlayDisqualificationAppealsQueue, decideFairPlayDisqualificationAppeal,
+  type ApiLeaderboardEntry, type ApiModerationResult,
   type ApiResultReviewWorkspace, type ApiDisputeType, type ApiMyChallengeDispute,
+  type ApiFairPlayDisqualificationAppeal, type ApiFairPlayAppealOutcome,
 } from "../services/quizareApi";
 
 export const TrustedResultsLeaderboardView: React.FC = () => {
@@ -30,6 +33,8 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
   const [loadingMoreLeaderboard, setLoadingMoreLeaderboard] = useState(false);
   const [myResults, setMyResults] = useState<ApiModerationResult[]>([]);
   const [myDisputes, setMyDisputes] = useState<ApiMyChallengeDispute[]>([]);
+  const [myFairPlayAppeals, setMyFairPlayAppeals] = useState<ApiFairPlayDisqualificationAppeal[]>([]);
+  const [moderatorAppeals, setModeratorAppeals] = useState<ApiFairPlayDisqualificationAppeal[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [loadingMoreResults, setLoadingMoreResults] = useState(false);
@@ -37,6 +42,8 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const [appealNotes, setAppealNotes] = useState<Record<string, string>>({});
+  const [stage2Evidence, setStage2Evidence] = useState<Record<string, string>>({});
+  const [appealDecisionNotes, setAppealDecisionNotes] = useState<Record<string, string>>({});
   const [disputeType, setDisputeType] = useState<ApiDisputeType>("RESULT");
   const [selectedDisputeAttemptId, setSelectedDisputeAttemptId] = useState("");
   const [disputeReason, setDisputeReason] = useState("");
@@ -52,8 +59,13 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
       let status = quiz.status;
       if (isModerator) {
         setMyDisputes([]);
-        const data = await fetchResultReviewWorkspace(quiz.id);
+        setMyFairPlayAppeals([]);
+        const [data, appealsQueue] = await Promise.all([
+          fetchResultReviewWorkspace(quiz.id),
+          fetchFairPlayDisqualificationAppealsQueue().catch(() => ({ appeals: [], nextCursor: null })),
+        ]);
         setWorkspace(data);
+        setModeratorAppeals(appealsQueue.appeals.filter((item) => item.quizId === quiz.id));
         status = data.quiz.status;
         setRemoteStatus(status);
         setTieOrders((previous) => {
@@ -73,10 +85,16 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
         });
       } else {
         setWorkspace(null);
+        setModeratorAppeals([]);
         setRemoteStatus(status);
-        const [results, disputes] = await Promise.all([fetchMyResults(quiz.id), fetchMyChallengeDisputes(quiz.id)]);
+        const [results, disputes, appeals] = await Promise.all([
+          fetchMyResults(quiz.id),
+          fetchMyChallengeDisputes(quiz.id),
+          fetchMyFairPlayDisqualificationAppeals(quiz.id).catch(() => []),
+        ]);
         setMyResults(results);
         setMyDisputes(disputes);
+        setMyFairPlayAppeals(appeals);
       }
       if (status === "RESULTS_FINALIZED") {
         const board = await fetchVerifiedLeaderboard(quiz.id);
@@ -430,10 +448,139 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
             </section>
           )}
 
-          {!isModerator && effectiveStatus !== "RESULTS_FINALIZED" && (
+          {isModerator && moderatorAppeals.length > 0 && (
+            <section data-testid="moderator-stage2-appeals" className="space-y-4 rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)] sm:p-6">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">Independent Appeal Review</p>
+                <h2 className="mt-1 font-display text-lg font-semibold text-neutral-950 dark:text-white">Second-stage FairPlay disqualification appeals</h2>
+                <p className="mt-1 text-xs leading-5 text-neutral-500">Appeals must be decided by a moderator independent of the original disqualification, creator, reviewer, and participant. Decisions are immutable and never silently alter finalized standings or financial ledgers.</p>
+              </div>
+              <div className="space-y-3">
+                {moderatorAppeals.map((appeal) => {
+                  const note = appealDecisionNotes[appeal.id] ?? "";
+                  const decide = (outcome: ApiFairPlayAppealOutcome) =>
+                    void perform(
+                      () => decideFairPlayDisqualificationAppeal(appeal.id, outcome, note),
+                      outcome === "OVERTURNED_CORRECTION_REQUIRED"
+                        ? "Appeal overturned. Follow the explicit manual correction procedure."
+                        : "Independent FairPlay appeal decision recorded.",
+                    );
+                  return (
+                    <article key={appeal.id} className="rounded-xl border border-neutral-200 p-4 dark:border-neutral-800">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-semibold text-neutral-950 dark:text-white">{appeal.participantName} · Attempt {appeal.attemptId}</p>
+                        <span className="text-xs font-semibold text-neutral-600 dark:text-neutral-300">{appeal.status.replace(/_/g, " ")}</span>
+                      </div>
+                      <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-neutral-700 dark:text-neutral-300">{appeal.reason}</p>
+                      {appeal.evidenceReferences.length > 0 && (
+                        <p className="mt-2 text-[11px] font-mono text-neutral-500">Evidence refs: {appeal.evidenceReferences.join(", ")}</p>
+                      )}
+                      {appeal.decision ? (
+                        <div className="mt-3 rounded-lg bg-neutral-50 p-3 text-xs dark:bg-neutral-900">
+                          <p className="font-semibold text-neutral-900 dark:text-white">{appeal.decision.outcome.replace(/_/g, " ")} · {appeal.decision.reviewedByName}</p>
+                          <p className="mt-1 text-neutral-600 dark:text-neutral-300">{appeal.decision.reason}</p>
+                          <p className="mt-1 text-[11px] text-neutral-500">{appeal.decision.correctionProcedure.guidance}</p>
+                        </div>
+                      ) : appeal.canCurrentActorDecide ? (
+                        <div className="mt-3 space-y-2 border-t border-neutral-100 pt-3 dark:border-neutral-800">
+                          <textarea
+                            value={note}
+                            onChange={(event) => setAppealDecisionNotes((prev) => ({ ...prev, [appeal.id]: event.target.value }))}
+                            rows={2}
+                            maxLength={1000}
+                            placeholder="Record the independent rationale for your decision (minimum 12 characters)…"
+                            className="w-full rounded-lg border border-neutral-200 bg-transparent px-3 py-2 text-xs text-neutral-900 dark:border-neutral-700 dark:text-white"
+                          />
+                          <div className="flex flex-wrap gap-2">
+                            <button type="button" disabled={busy || note.trim().length < 12} onClick={() => decide("UPHELD")} className="min-h-10 rounded-lg bg-[var(--quizare-brand-ink)] px-3 py-2 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">Uphold disqualification</button>
+                            <button type="button" disabled={busy || note.trim().length < 12} onClick={() => decide("OVERTURNED_CORRECTION_REQUIRED")} className="min-h-10 rounded-lg border border-emerald-300 px-3 py-2 text-xs font-semibold text-emerald-800 disabled:opacity-40 dark:border-emerald-800 dark:text-emerald-300">Overturn (log manual correction)</button>
+                            <button type="button" disabled={busy || note.trim().length < 12} onClick={() => decide("DISMISSED")} className="min-h-10 rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold text-neutral-700 disabled:opacity-40 dark:border-neutral-700 dark:text-neutral-200">Dismiss appeal</button>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="mt-3 text-xs text-amber-700 dark:text-amber-300">Conflict-of-interest safeguard: an independent moderator not involved in the original decision must decide this appeal.</p>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {!isModerator && (effectiveStatus !== "RESULTS_FINALIZED" || myResults.some((item) => item.completionStatus === "DISQUALIFIED")) && (
             <section className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)] sm:p-6">
-              <h2 className="font-display text-lg font-semibold text-neutral-950 dark:text-white">Your challenge result</h2>
-              {myResults.length === 0 ? <p className="mt-2 text-sm text-neutral-500">No submitted result is available for this challenge yet.</p> : myResults.map((item) => <div key={item.attemptId} className="mt-4"><p className="text-sm font-semibold text-neutral-900 dark:text-white">{item.score} points · {item.correctCount}/{item.totalQuestions} correct</p><p className="mt-1 text-xs text-neutral-500">Status: {item.completionStatus.replace(/_/g, " ").toLowerCase()}. The verified leaderboard will appear after moderator review.</p>{item.completionStatus === "UNDER_REVIEW" && !item.finalized && !item.appealNote && <div className="mt-4 space-y-2 rounded-xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-900/60 dark:bg-amber-950/20"><p className="text-xs font-semibold text-amber-950 dark:text-amber-200">Your attempt has been referred for a human FairPlay review.</p><p className="text-xs text-amber-800 dark:text-amber-300">This is an advisory review, not an automatic disqualification. You may provide context for the moderator.</p><textarea value={appealNotes[item.attemptId] ?? ""} onChange={(event) => setAppealNotes((previous) => ({ ...previous, [item.attemptId]: event.target.value }))} rows={3} maxLength={1000} placeholder="Explain any circumstances the moderator should consider…" className="w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs text-neutral-900 dark:border-amber-900 dark:bg-[var(--quizare-surface-deep)] dark:text-white" /><button type="button" disabled={busy || (appealNotes[item.attemptId] ?? "").trim().length < 12} onClick={() => void perform(() => submitFairPlayAppealThroughApi(item.attemptId, appealNotes[item.attemptId] ?? ""), "Your appeal has been submitted.")} className="rounded-lg bg-[var(--quizare-brand-ink)] px-3 py-2 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">Submit appeal</button></div>}{item.appealNote && <p className="mt-3 text-xs font-medium text-emerald-700 dark:text-emerald-400">Your appeal has been submitted for moderator consideration.</p>}</div>)}
+              <h2 className="font-display text-lg font-semibold text-neutral-950 dark:text-white">Your challenge result & FairPlay status</h2>
+              {myResults.length === 0 ? <p className="mt-2 text-sm text-neutral-500">No submitted result is available for this challenge yet.</p> : myResults.map((item) => {
+                const existingStage2 = myFairPlayAppeals.find((appeal) => appeal.attemptId === item.attemptId);
+                const stage2Reason = appealNotes[`stage2:${item.attemptId}`] ?? "";
+                const stage2Refs = Array.from(new Set((stage2Evidence[item.attemptId] ?? "").split(",").map((value) => value.trim()).filter(Boolean)));
+                return (
+                  <div key={item.attemptId} className="mt-4 space-y-3">
+                    <div>
+                      <p className="text-sm font-semibold tabular-nums text-neutral-900 dark:text-white">{item.score} points · {item.correctCount}/{item.totalQuestions} correct</p>
+                      <p className="mt-1 text-xs text-neutral-500">Status: {item.completionStatus.replace(/_/g, " ").toLowerCase()}. FairPlay signals are advisory only; every disqualification is reviewed and decided by a human moderator.</p>
+                    </div>
+                    {item.completionStatus === "UNDER_REVIEW" && !item.finalized && !item.appealNote && (
+                      <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-900/60 dark:bg-amber-950/20">
+                        <p className="text-xs font-semibold text-amber-950 dark:text-amber-200">Stage 1: Pre-decision FairPlay explanation</p>
+                        <p className="text-xs text-amber-800 dark:text-amber-300">Automated FairPlay signals are advisory only and never trigger automatic disqualification. Provide context before a human moderator decides.</p>
+                        <textarea value={appealNotes[item.attemptId] ?? ""} onChange={(event) => setAppealNotes((previous) => ({ ...previous, [item.attemptId]: event.target.value }))} rows={3} maxLength={1000} placeholder="Explain any circumstances the moderator should consider…" className="w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs text-neutral-900 dark:border-amber-900 dark:bg-[var(--quizare-surface-deep)] dark:text-white" />
+                        <button type="button" disabled={busy || (appealNotes[item.attemptId] ?? "").trim().length < 12} onClick={() => void perform(() => submitFairPlayAppealThroughApi(item.attemptId, appealNotes[item.attemptId] ?? ""), "Your explanation has been submitted.")} className="min-h-10 rounded-lg bg-[var(--quizare-brand-ink)] px-3 py-2 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">Submit explanation</button>
+                      </div>
+                    )}
+                    {item.appealNote && item.completionStatus === "UNDER_REVIEW" && (
+                      <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">Your pre-decision explanation has been submitted for moderator consideration.</p>
+                    )}
+                    {item.completionStatus === "DISQUALIFIED" && !existingStage2 && (
+                      <div data-testid="stage2-disqualification-appeal-form" className="space-y-2.5 rounded-xl border border-red-200 bg-red-50/60 p-4 dark:border-red-900/60 dark:bg-red-950/20">
+                        <p className="text-xs font-semibold text-red-900 dark:text-red-200">Stage 2: Independent post-disqualification appeal (7-day window)</p>
+                        <p className="text-xs leading-5 text-red-800 dark:text-red-300">You may request a one-time independent second-stage review within 7 days of disqualification. A moderator independent of the original decision reviews your appeal. Finalized standings and financial records are never altered silently; an overturned appeal initiates a separate audited correction procedure.</p>
+                        <textarea
+                          value={stage2Reason}
+                          onChange={(event) => setAppealNotes((previous) => ({ ...previous, [`stage2:${item.attemptId}`]: event.target.value }))}
+                          rows={3}
+                          maxLength={2000}
+                          placeholder="Explain why the disqualification should be independently reviewed (minimum 20 characters)…"
+                          className="w-full rounded-lg border border-red-200 bg-white px-3 py-2 text-xs text-neutral-900 dark:border-red-900 dark:bg-[var(--quizare-surface-deep)] dark:text-white"
+                        />
+                        <input
+                          value={stage2Evidence[item.attemptId] ?? ""}
+                          onChange={(event) => setStage2Evidence((previous) => ({ ...previous, [item.attemptId]: event.target.value }))}
+                          placeholder="Optional opaque evidence references, comma-separated (max 5; no URLs or files)"
+                          className="w-full rounded-lg border border-red-200 bg-white px-3 py-2 text-xs text-neutral-900 dark:border-red-900 dark:bg-[var(--quizare-surface-deep)] dark:text-white"
+                        />
+                        <button
+                          type="button"
+                          disabled={busy || stage2Reason.trim().length < 20 || stage2Refs.length > 5}
+                          onClick={() => void perform(async () => {
+                            await submitFairPlayDisqualificationAppeal(item.attemptId, stage2Reason.trim(), stage2Refs);
+                            setAppealNotes((prev) => ({ ...prev, [`stage2:${item.attemptId}`]: "" }));
+                            setStage2Evidence((prev) => ({ ...prev, [item.attemptId]: "" }));
+                          }, "Your second-stage FairPlay appeal has been logged for independent review.")}
+                          className="min-h-10 rounded-lg bg-[var(--quizare-brand-ink)] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]"
+                        >
+                          Submit independent appeal
+                        </button>
+                      </div>
+                    )}
+                    {existingStage2 && (
+                      <div data-testid="stage2-disqualification-appeal-status" className="rounded-xl border border-neutral-200 bg-neutral-50 p-4 text-xs dark:border-neutral-800 dark:bg-neutral-900">
+                        <p className="font-semibold text-neutral-900 dark:text-white">Second-stage FairPlay appeal · {existingStage2.status.replace(/_/g, " ")}</p>
+                        <p className="mt-1 text-neutral-600 dark:text-neutral-300">{existingStage2.reason}</p>
+                        {existingStage2.decision ? (
+                          <div className="mt-2 border-t border-neutral-200 pt-2 dark:border-neutral-700">
+                            <p className="font-semibold text-neutral-900 dark:text-white">Independent decision ({existingStage2.decision.reviewedByName}): {existingStage2.decision.outcome.replace(/_/g, " ")}</p>
+                            <p className="mt-1 text-neutral-600 dark:text-neutral-300">{existingStage2.decision.reason}</p>
+                            <p className="mt-1 text-[11px] text-neutral-500">{existingStage2.decision.correctionProcedure.guidance}</p>
+                          </div>
+                        ) : (
+                          <p className="mt-2 text-neutral-500">Awaiting independent moderator decision. Deadline window verified through {new Date(existingStage2.deadlineAtMs).toLocaleDateString()}.</p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </section>
           )}
           {!isModerator && (myResults.length > 0 || quiz.creatorId === currentUser?.uid) && (

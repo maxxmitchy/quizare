@@ -657,5 +657,16 @@ service cloud.firestore {
     match /user_handles/{handle} {
       allow read, write: if false;
     }
+
+    match /fairplay_appeals/{appealId} {
+      // Second-stage disqualification appeals are strictly server-owned and accessed via the trusted API.
+      allow read, write: if false;
+    }
+
+    match /user_notifications/{notificationId} {
+      // Participants may read their own notifications; only the trusted server creates or updates them.
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow write: if false;
+    }
   }
 }

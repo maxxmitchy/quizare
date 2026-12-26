@@ -59,11 +59,16 @@ async function signIn(page: Page, actor: Actor): Promise<void> {
 
 test("admin can preview a draft quiz, recover across reload, complete cleanly, and leave official records untouched", async ({
   browser,
-}) => {
+}, testInfo) => {
   test.setTimeout(180_000);
   process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
   process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
 
+  const contextOptions = {
+    viewport: testInfo.project.use.viewport,
+    isMobile: testInfo.project.use.isMobile,
+    hasTouch: testInfo.project.use.hasTouch,
+  };
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`.replace(/[^a-zA-Z0-9_-]/g, "_");
   const adminApp = initializeApp({ projectId: "demo-quizare" }, `quizare-admin-preview-${suffix}`);
   const adminAuth = getAuth(adminApp);
@@ -73,6 +78,8 @@ test("admin can preview a draft quiz, recover across reload, complete cleanly, a
   const now = Date.now();
   let adminActor: Actor | null = null;
   let memberActor: Actor | null = null;
+  let adminContext: Awaited<ReturnType<typeof browser.newContext>> | null = null;
+  let memberContext: Awaited<ReturnType<typeof browser.newContext>> | null = null;
 
   try {
     adminActor = await createActor(adminAuth, db, suffix, true);
@@ -131,7 +138,7 @@ test("admin can preview a draft quiz, recover across reload, complete cleanly, a
     }
 
     // Admin signs in, opens preview, answers Q1, reloads, completes Q2, and exits cleanly.
-    const adminContext = await browser.newContext();
+    adminContext = await browser.newContext(contextOptions);
     const adminPage = await adminContext.newPage();
     await signIn(adminPage, adminActor);
     await adminPage.goto(`/quizzes/${quizId}`);
@@ -157,6 +164,7 @@ test("admin can preview a draft quiz, recover across reload, complete cleanly, a
     await adminPage.getByRole("button", { name: /Option A/i }).click();
     await expect(adminPage.getByText(/Preview complete/i)).toBeVisible({ timeout: 20_000 });
     await adminContext.close();
+    adminContext = null;
 
     // Verify strict isolation: zero official attempts, answers, or results were created.
     const [officialAttempts, officialResults, quizSnap] = await Promise.all([
@@ -170,14 +178,17 @@ test("admin can preview a draft quiz, recover across reload, complete cleanly, a
 
     // Non-admin member cannot see preview button on a live quiz
     await db.collection("quizzes").doc(quizId).update({ status: "REGISTRATION_OPEN" });
-    const memberContext = await browser.newContext();
+    memberContext = await browser.newContext(contextOptions);
     const memberPage = await memberContext.newPage();
     await signIn(memberPage, memberActor);
     await memberPage.goto(`/quizzes/${quizId}`);
     await expect(memberPage.getByRole("heading", { name: `Admin Preview Draft ${suffix}` })).toBeVisible({ timeout: 20_000 });
     await expect(memberPage.getByTestId("admin-preview-button")).toHaveCount(0);
     await memberContext.close();
+    memberContext = null;
   } finally {
+    if (adminContext) await adminContext.close().catch(() => {});
+    if (memberContext) await memberContext.close().catch(() => {});
     if (adminActor) await adminAuth.deleteUser(adminActor.uid).catch(() => {});
     if (memberActor) await adminAuth.deleteUser(memberActor.uid).catch(() => {});
     await deleteApp(adminApp).catch(() => {});

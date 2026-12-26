@@ -14,6 +14,12 @@ import {
   resolveEffectiveInstantQuizStatus,
   toPublicInstantWinner,
 } from "../domain/admin-instant-competition.js";
+import {
+  buildFairPlayAppealId,
+  validateFairPlayAppealDecision,
+  validateFairPlayAppealSubmission,
+  type FairPlayDisqualificationAppealRecord,
+} from "../domain/fairplay-appeals.js";
 
 export const resultsRouter = Router();
 resultsRouter.use(requireAuth, requireVerifiedEmail);
@@ -1649,5 +1655,321 @@ resultsRouter.get("/mine", async (req, res, next) => {
       : null;
     const totalCount = (await totalCountPromise).data().count;
     return res.json({ results, nextCursor, totalCount });
+  } catch (error) { next(error); }
+});
+
+function toMillis(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value) && value > 0) return value;
+  if (value && typeof value === "object" && "toMillis" in value && typeof (value as { toMillis?: unknown }).toMillis === "function") {
+    const ms = Number((value as { toMillis: () => number }).toMillis());
+    return Number.isFinite(ms) && ms > 0 ? ms : null;
+  }
+  return null;
+}
+
+/**
+ * Stage-2 FairPlay Disqualification Appeal:
+ * Allows a participant to request an independent post-disqualification review
+ * within the 7-day eligibility window, with validated opaque evidence references.
+ * Decisions are immutable, audited, trigger participant notifications, and NEVER
+ * silently alter finalized quiz_results or financial ledgers.
+ */
+resultsRouter.post("/attempts/:attemptId/disqualification-appeal", async (req, res, next) => {
+  try {
+    const uid = req.firebaseUser!.uid;
+    const attemptId = String(req.params.attemptId ?? "").trim();
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(attemptId)) {
+      return fail(res, 400, "INVALID_ATTEMPT_ID", "A valid attempt reference is required.");
+    }
+    const appealId = buildFairPlayAppealId(attemptId);
+    const resultRef = adminDb.collection("quiz_results").doc(attemptId);
+    const fairPlayRef = adminDb.collection("fairplay_cases").doc(`fp_${attemptId}`);
+    const appealRef = adminDb.collection("fairplay_appeals").doc(appealId);
+    const profileRef = adminDb.collection("users").doc(uid);
+    const nowMs = Date.now();
+
+    const created = await adminDb.runTransaction(async (tx) => {
+      const [resultSnap, fairPlaySnap, existingAppealSnap, profileSnap] = await Promise.all([
+        tx.get(resultRef),
+        tx.get(fairPlayRef),
+        tx.get(appealRef),
+        tx.get(profileRef),
+      ]);
+      const resultData = resultSnap.data();
+      const quizId = typeof resultData?.quizId === "string" ? resultData.quizId : "";
+      if (!resultSnap.exists || !quizId) {
+        throw Object.assign(new Error("No appealable FairPlay disqualification was found for this attempt."), {
+          status: 404,
+          code: "APPEAL_NOT_FOUND",
+        });
+      }
+      const quizSnap = await tx.get(adminDb.collection("quizzes").doc(quizId));
+      const quizData = quizSnap.data() ?? {};
+      const fairPlayData = fairPlaySnap.data() ?? {};
+
+      const originalDecisionBy =
+        String(resultData?.reviewedBy ?? fairPlayData.resolvedBy ?? "").trim();
+      const originalDecisionNote =
+        String(resultData?.moderatorDecisionNote ?? fairPlayData.moderatorDecisionNote ?? "").trim().slice(0, 1000);
+      const disqualifiedAtMs =
+        toMillis(resultData?.reviewedAt) ??
+        toMillis(fairPlayData.resolvedAt) ??
+        toMillis(resultData?.updatedAt) ??
+        toMillis(resultData?.completedAtMs);
+
+      const validation = validateFairPlayAppealSubmission({
+        attemptId,
+        participantId: String(resultData?.userId ?? ""),
+        actorId: uid,
+        completionStatus: String(resultData?.completionStatus ?? ""),
+        fairPlayStatus: String(fairPlayData.status ?? ""),
+        resultFinalized: resultData?.finalized === true || quizData.status === "RESULTS_FINALIZED",
+        originalDecisionBy,
+        disqualifiedAtMs,
+        reason: req.body?.reason,
+        evidenceReferences: req.body?.evidenceReferences,
+        alreadyAppealed: existingAppealSnap.exists,
+        nowMs,
+      });
+      if (!validation.ok) {
+        throw Object.assign(new Error(validation.message), {
+          status: validation.status,
+          code: validation.code,
+        });
+      }
+
+      const participantName = String(profileSnap.data()?.displayName ?? resultData?.userName ?? "QUIZARE member").slice(0, 120);
+      const quizTitle = String(quizData.title ?? "Challenge").slice(0, 140);
+      const record: FairPlayDisqualificationAppealRecord = {
+        id: appealId,
+        attemptId,
+        quizId,
+        quizTitle,
+        participantId: uid,
+        participantName,
+        originalDecisionBy,
+        originalDecisionNote,
+        disqualifiedAtMs: validation.disqualifiedAtMs,
+        deadlineAtMs: validation.deadlineAtMs,
+        status: "SUBMITTED",
+        reason: validation.reason,
+        evidenceReferences: validation.evidenceReferences,
+        submittedAtMs: nowMs,
+        decision: null,
+      };
+
+      // tx.create atomically blocks duplicate or racing appeals for the same attempt.
+      tx.create(appealRef, {
+        ...record,
+        creatorId: String(quizData.creatorId ?? ""),
+        reviewerId: String(quizData.reviewerId ?? ""),
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      tx.create(adminDb.collection("user_notifications").doc(), {
+        userId: uid,
+        type: "FAIRPLAY_APPEAL_SUBMITTED",
+        title: "Second-stage FairPlay appeal received",
+        body: `Your appeal for "${quizTitle}" has been logged for independent review. Published standings and financial records remain unchanged while under review.`,
+        quizId,
+        attemptId,
+        appealId,
+        deliveryStatus: "DELIVERED",
+        readAtMs: null,
+        createdAtMs: nowMs,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      tx.create(adminDb.collection("audit_logs").doc(), {
+        actorId: uid,
+        actorName: participantName,
+        action: "FAIRPLAY_DISQUALIFICATION_APPEAL_SUBMITTED",
+        targetId: appealId,
+        summary: `Participant submitted a second-stage FairPlay appeal for attempt ${attemptId} (${validation.evidenceReferences.length} evidence reference(s)).`,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      return record;
+    });
+
+    return res.status(201).json({
+      appeal: created,
+      message: "Your second-stage FairPlay appeal has been recorded for independent moderator review.",
+    });
+  } catch (error) { next(error); }
+});
+
+resultsRouter.get("/fairplay-appeals/mine", async (req, res, next) => {
+  try {
+    const uid = req.firebaseUser!.uid;
+    const quizId = typeof req.query.quizId === "string" ? req.query.quizId.trim() : "";
+    let query: FirebaseFirestore.Query = adminDb.collection("fairplay_appeals").where("participantId", "==", uid);
+    if (quizId) {
+      if (!/^[A-Za-z0-9_-]{1,80}$/.test(quizId)) {
+        return fail(res, 400, "INVALID_QUIZ_ID", "The challenge reference is invalid.");
+      }
+      query = query.where("quizId", "==", quizId);
+    }
+    const snapshot = await query.limit(50).get();
+    const appeals = snapshot.docs
+      .map((doc) => doc.data() as FairPlayDisqualificationAppealRecord)
+      .sort((a, b) => Number(b.submittedAtMs ?? 0) - Number(a.submittedAtMs ?? 0));
+    return res.json({ appeals });
+  } catch (error) { next(error); }
+});
+
+resultsRouter.get("/fairplay-appeals", async (req, res, next) => {
+  try {
+    if (!isPlatformModerator(req.firebaseUser!)) {
+      return fail(res, 403, "PLATFORM_MODERATOR_REQUIRED", "Platform moderator or administrator access is required.");
+    }
+    const uid = req.firebaseUser!.uid;
+    const requestedLimit = Number.parseInt(String(req.query.limit ?? "50"), 10);
+    const pageSize = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, requestedLimit)) : 50;
+    const statusFilter = typeof req.query.status === "string" ? req.query.status.trim().toUpperCase() : "";
+    const cursor = typeof req.query.cursor === "string" ? req.query.cursor.trim() : "";
+
+    let query: FirebaseFirestore.Query = adminDb.collection("fairplay_appeals");
+    if (statusFilter && ["SUBMITTED", "UPHELD", "OVERTURNED_CORRECTION_REQUIRED", "DISMISSED"].includes(statusFilter)) {
+      query = query.where("status", "==", statusFilter);
+    }
+    query = query.orderBy(FieldPath.documentId()).limit(pageSize + 1);
+    if (cursor) query = query.startAfter(cursor);
+
+    const snapshot = await query.get();
+    const hasMore = snapshot.docs.length > pageSize;
+    const docs = snapshot.docs.slice(0, pageSize);
+    const appeals = docs.map((doc) => {
+      const data = doc.data();
+      const canCurrentActorDecide =
+        data.status === "SUBMITTED" &&
+        isIndependentFairPlayAppealReviewer({
+          actorId: uid,
+          creatorId: String(data.creatorId ?? ""),
+          reviewerId: String(data.reviewerId ?? ""),
+          participantId: String(data.participantId ?? ""),
+          originalDecisionBy: String(data.originalDecisionBy ?? ""),
+        });
+      return {
+        id: doc.id,
+        attemptId: String(data.attemptId ?? ""),
+        quizId: String(data.quizId ?? ""),
+        quizTitle: String(data.quizTitle ?? "Challenge"),
+        participantId: String(data.participantId ?? ""),
+        participantName: String(data.participantName ?? "Participant"),
+        originalDecisionBy: String(data.originalDecisionBy ?? ""),
+        originalDecisionNote: String(data.originalDecisionNote ?? ""),
+        disqualifiedAtMs: Number(data.disqualifiedAtMs ?? 0),
+        deadlineAtMs: Number(data.deadlineAtMs ?? 0),
+        status: String(data.status ?? "SUBMITTED"),
+        reason: String(data.reason ?? ""),
+        evidenceReferences: Array.isArray(data.evidenceReferences) ? data.evidenceReferences : [],
+        submittedAtMs: Number(data.submittedAtMs ?? 0),
+        decision: data.decision ?? null,
+        canCurrentActorDecide,
+      };
+    });
+    return res.json({
+      appeals,
+      nextCursor: hasMore ? docs[docs.length - 1]?.id ?? null : null,
+    });
+  } catch (error) { next(error); }
+});
+
+resultsRouter.post("/fairplay-appeals/:appealId/decide", async (req, res, next) => {
+  try {
+    const uid = req.firebaseUser!.uid;
+    const appealId = String(req.params.appealId ?? "").trim();
+    if (!/^fpa_[A-Za-z0-9_-]{1,128}$/.test(appealId)) {
+      return fail(res, 400, "INVALID_APPEAL_ID", "A valid FairPlay appeal identifier is required.");
+    }
+    const appealRef = adminDb.collection("fairplay_appeals").doc(appealId);
+    const profileRef = adminDb.collection("users").doc(uid);
+    const nowMs = Date.now();
+    const actorIsMod = isPlatformModerator(req.firebaseUser!);
+
+    const outcome = await adminDb.runTransaction(async (tx) => {
+      const [appealSnap, profileSnap] = await Promise.all([tx.get(appealRef), tx.get(profileRef)]);
+      if (!appealSnap.exists) {
+        throw Object.assign(new Error("FairPlay appeal not found."), { status: 404, code: "APPEAL_NOT_FOUND" });
+      }
+      const data = appealSnap.data()!;
+      const validation = validateFairPlayAppealDecision({
+        attemptId: String(data.attemptId ?? ""),
+        currentStatus: String(data.status ?? ""),
+        alreadyDecided: Boolean(data.decision),
+        actorId: uid,
+        actorIsPlatformModerator: actorIsMod,
+        participantId: String(data.participantId ?? ""),
+        creatorId: String(data.creatorId ?? ""),
+        reviewerId: String(data.reviewerId ?? ""),
+        originalDecisionBy: String(data.originalDecisionBy ?? ""),
+        outcome: req.body?.outcome,
+        reason: req.body?.reason,
+      });
+      if (!validation.ok) {
+        throw Object.assign(new Error(validation.message), {
+          status: validation.status,
+          code: validation.code,
+        });
+      }
+
+      const reviewerName = String(profileSnap.data()?.displayName ?? "Independent Platform Moderator").slice(0, 120);
+      const decisionRecord = {
+        outcome: validation.outcome,
+        reason: validation.reason,
+        reviewedBy: uid,
+        reviewedByName: reviewerName,
+        decidedAtMs: nowMs,
+        correctionProcedure: validation.correctionProcedure,
+      };
+
+      // Immutable decision write on fairplay_appeals only — NEVER silently mutates finalized quiz_results or ledgers.
+      tx.update(appealRef, {
+        status: validation.outcome,
+        decision: decisionRecord,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      tx.create(adminDb.collection("user_notifications").doc(), {
+        userId: String(data.participantId ?? ""),
+        type: "FAIRPLAY_APPEAL_DECIDED",
+        title:
+          validation.outcome === "OVERTURNED_CORRECTION_REQUIRED"
+            ? "FairPlay appeal overturned — correction procedure initiated"
+            : `FairPlay appeal ${validation.outcome.toLowerCase()}`,
+        body:
+          validation.outcome === "OVERTURNED_CORRECTION_REQUIRED"
+            ? `An independent reviewer overturned your disqualification on "${String(data.quizTitle ?? "Challenge")}". Reason: ${validation.reason} Published records are corrected via a separate auditable addendum.`
+            : `An independent reviewer marked your appeal on "${String(data.quizTitle ?? "Challenge")}" as ${validation.outcome.toLowerCase()}. Reason: ${validation.reason}`,
+        quizId: String(data.quizId ?? ""),
+        attemptId: String(data.attemptId ?? ""),
+        appealId,
+        outcome: validation.outcome,
+        deliveryStatus: "DELIVERED",
+        readAtMs: null,
+        createdAtMs: nowMs,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      tx.create(adminDb.collection("audit_logs").doc(), {
+        actorId: uid,
+        actorName: reviewerName,
+        action: "FAIRPLAY_DISQUALIFICATION_APPEAL_DECIDED",
+        targetId: appealId,
+        summary: `Independent moderator decided FairPlay appeal ${appealId} as ${validation.outcome}: ${validation.reason}`,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+
+      return {
+        appealId,
+        status: validation.outcome,
+        decision: decisionRecord,
+      };
+    });
+
+    return res.json({
+      ...outcome,
+      message:
+        outcome.status === "OVERTURNED_CORRECTION_REQUIRED"
+          ? "Appeal overturned. No finalized result or financial record was altered automatically; follow the documented correction procedure."
+          : "Independent FairPlay appeal decision recorded immutably.",
+    });
   } catch (error) { next(error); }
 });
