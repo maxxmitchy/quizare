@@ -77,6 +77,11 @@ test("public discovery is anonymous, paginated and excludes private or unpublish
       createdAtMs: now - index * 1000,
       updatedAtMs: now,
       tags: ["discovery"],
+      ...(index === 27 ? { sponsors: [{
+        id: "sponsor_fixture_1", name: "Discovery Sponsor", websiteUrl: "https://sponsor.example",
+        logoUrl: "https://cdn.example/sponsor.png", logoAssetId: "fixture-asset",
+        logoStoragePath: "sponsors/fixture/sponsor.png", logoProvider: "R2",
+      }] } : {}),
     });
   }
   const privateId = `discovery_private_${suffix}`;
@@ -111,6 +116,12 @@ test("public discovery is anonymous, paginated and excludes private or unpublish
   const directPrivate = await request(app).get(`/v1/discovery/challenges/${privateId}`);
   assert.equal(directPublic.status, 200);
   assert.equal(directPublic.body.quiz.id, `discovery_public_${suffix}_27`);
+  assert.deepEqual(directPublic.body.quiz.sponsors, [{
+    id: "sponsor_fixture_1", name: "Discovery Sponsor", websiteUrl: "https://sponsor.example",
+    logoUrl: "https://cdn.example/sponsor.png", logoAssetId: "fixture-asset",
+    logoStoragePath: "sponsors/fixture/sponsor.png", logoProvider: "R2",
+  }]);
+  assert.deepEqual(search.body.items[0].sponsors, directPublic.body.quiz.sponsors);
   assert.equal(directPrivate.status, 404);
 
   const second = await request(app).get(`/v1/discovery/challenges?categoryId=${categoryId}&cursor=${encodeURIComponent(first.body.nextCursor)}`);
