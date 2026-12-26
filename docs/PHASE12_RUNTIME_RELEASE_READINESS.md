@@ -317,13 +317,13 @@ The aggregate-only reconciliation snapshot now has a read-only operator entry po
 
 ### Phase 12 engineering completion & ownership matrix — 25 December 2026
 
-**Decision boundary:** Engineering workstreams 1–3 are complete in repository source (`0001`–`0018`), while production runtime, live Firestore census, backup/restore, alerting, legal sign-off and free-entry pilot rehearsal remain Operator/Owner-owned external gates. Production pilot and live-money activation remain **NO-GO**.
+**Decision boundary:** Engineering workstreams 1–3 are complete in repository source (`0001`–`0019`), while production runtime, live Firestore census, backup/restore, alerting, legal sign-off and free-entry pilot rehearsal remain Operator/Owner-owned external gates. Production pilot and live-money activation remain **NO-GO**.
 
 #### Completed code-owned engineering deliverables
 
 1. **Administrator preview restoration & isolation:** Restored across drafts, scheduled, live and finalized challenges with reload/back-navigation recovery and strict Firestore + PostgreSQL isolation from official attempts, answers, results, leaderboards, FairPlay, progression and audit ledgers.
 2. **Admin-only Instant-Publish Competition Mode (`ADMIN_INSTANT_COMPETITION`):** Server-enforced admin-only publishing with zero-moderator-review acknowledgement, UTC schedule windows, immediate shareable link (`/quizzes/:quizId`), atomic first-perfect-completion winner finality (`quiz_competition_winners/{quizId}`), public winner UI and explicit `firestore.rules` default-deny coverage. Ordinary creator publishing remains unchanged and live-money payments/payouts remain disabled.
-3. **PostgreSQL isolated engineering parity (`0001`–`0018`):**
+3. **PostgreSQL isolated engineering parity (`0001`–`0019`):**
    - Closed attempt-finalization parity gaps: `PostgresAttemptResultFinalizationRepository` now strictly rejects `is_admin_preview` attempts (`ADMIN_PREVIEW_ISOLATED`) and implements atomic `ADMIN_INSTANT_COMPETITION` first-perfect winner finality (`quiz_competition_winners` immutability trigger, `quizzes` status finalization, `member_attempt_progress.quizzes_won` and `instant_competition_audit_events`).
    - Closed reward settlement adapter gaps: `PostgresRewardSettlementRepository` now implements `recordPrivateBeneficiaryDestination` (`reward_payout_private_destinations`, opaque provider refs + SHA-256 fingerprints, raw bank account numbers rejected) and fail-closed `ingestVerifiedProviderWebhook` (`reward_provider_webhooks`, `signature_verified = true` check constraint, event-ID deduplication, payload-digest conflict rejection and automatic `RECONCILIATION_REQUIRED` routing on amount/currency/reference mismatch). Zero provider network I/O occurs inside SQL transactions.
    - Wired `admin-instant-competition.test.ts`, `postgres-reward-claim.integration.test.ts` and `postgres-parity-contracts.test.ts` into `backend/package.json`.
@@ -333,7 +333,7 @@ The aggregate-only reconciliation snapshot now has a read-only operator entry po
 | Gate / Workstream | Owner | Current Status | Blocking Action |
 |---|---|---|---|
 | Admin preview isolation & Admin Instant Competition | Gemini / Code | **Implemented & unit/browser-tested** | Run CI emulator + Playwright suites on `main` |
-| Isolated PostgreSQL schema (`0001`–`0018`) & parity adapters | Gemini / Code | **Implemented & contract-tested** | Run CI ephemeral PostgreSQL 16 integration suite (`QUIZARE_TEST_DATABASE_URL`) |
+| Isolated PostgreSQL schema (`0001`–`0019`) & parity adapters | Gemini / Code | **Implemented & contract-tested** | Run CI ephemeral PostgreSQL 16 integration suite (`QUIZARE_TEST_DATABASE_URL`) |
 | Production topology, AI Studio runtime identity & secret binding | Operator / Owner | **OPEN** | Inspect AI Studio operator console and repeat `npm run smoke:production` with a fresh local token |
 | Deployed `firestore.rules` / `firestore.indexes.json` verification | Operator / Owner | **OPEN** | Compare live `quizare-prod` rules/indexes against repo; deploy updated `firestore.rules` after review |
 | Live read-only production Firestore collection census | Operator / Owner | **OPEN** | Run approved read-only Admin SDK inventory against `quizare-prod` |
