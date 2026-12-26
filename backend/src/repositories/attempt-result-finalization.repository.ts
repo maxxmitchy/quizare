@@ -1,4 +1,5 @@
 import type { AttemptScore } from "../domain/attempt-scoring.js";
+import type { PublicInstantCompetitionWinner } from "../domain/admin-instant-competition.js";
 
 export type FinalizeAttemptCommand = {
   attemptId: string;
@@ -18,6 +19,8 @@ export type FinalizedAttemptResult = AttemptScore & {
   completedAtMs: number;
   completionStatus: "PENDING_VERIFICATION" | "UNDER_REVIEW";
   alreadyFinalized: boolean;
+  isInstantCompetitionWinner?: boolean;
+  instantCompetitionWinner?: PublicInstantCompetitionWinner | null;
 };
 
 export interface AttemptResultFinalizationRepository {

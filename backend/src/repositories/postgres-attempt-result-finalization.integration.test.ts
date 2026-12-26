@@ -15,7 +15,7 @@ test("PostgreSQL attempt finalization scores from protected keys and is idempote
   const attemptId = `finalize-attempt-${suffix}`;
   const uid = `finalize-user-${suffix}`;
   try {
-    for (const name of ["0004_quiz_attempts.sql","0005_results_publication.sql","0010_reward_funding_checkout.sql","0012_attempt_lifecycle_timing.sql","0013_attempt_and_reward_settlement_ledgers.sql","0014_attempt_finalization_side_effects.sql","0015_attempt_under_review_status.sql"]) {
+    for (const name of ["0004_quiz_attempts.sql","0005_results_publication.sql","0010_reward_funding_checkout.sql","0012_attempt_lifecycle_timing.sql","0013_attempt_and_reward_settlement_ledgers.sql","0014_attempt_finalization_side_effects.sql","0015_attempt_under_review_status.sql","0018_instant_competition_and_reward_settlement_parity.sql"]) {
       await pool.query(await readFile(new URL(`../../migrations/${name}`, import.meta.url), "utf8"));
     }
     const leaseConstraint = await pool.query(

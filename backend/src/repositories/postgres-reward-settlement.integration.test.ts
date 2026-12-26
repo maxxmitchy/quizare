@@ -23,7 +23,7 @@ test("PostgreSQL payout and refund ledgers enforce idempotency, current-attempt 
   const nowMs = 1_800_000_000_000;
   const repository = new PostgresRewardSettlementRepository(pool as unknown as SqlPool);
   try {
-    for (const name of ["0004_quiz_attempts.sql","0010_reward_funding_checkout.sql","0013_attempt_and_reward_settlement_ledgers.sql","0016_reward_payout_beneficiary_identity.sql"]) {
+    for (const name of ["0004_quiz_attempts.sql","0010_reward_funding_checkout.sql","0013_attempt_and_reward_settlement_ledgers.sql","0016_reward_payout_beneficiary_identity.sql","0018_instant_competition_and_reward_settlement_parity.sql"]) {
       await pool.query(await readFile(new URL(`../../migrations/${name}`, import.meta.url), "utf8"));
     }
     const leaseConstraint = await pool.query(

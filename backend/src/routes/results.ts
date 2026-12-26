@@ -9,6 +9,11 @@ import { calculateAttemptScore } from "../domain/attempt-scoring.js";
 import { confirmRewardWinner, disqualifyRewardWinner, promoteNextRewardQualifier, type RewardClaim, type RewardQualifier } from "../domain/reward-challenges.js";
 import { collectAllQueryPages, collectBoundedQueryPages, normalizeResultsForUser, readInBatches, runIndexedQueryWithFallback, type UserResultRow } from "../domain/firestore-queries.js";
 import { isIndependentFairPlayAppealReviewer } from "../domain/reward-governance.js";
+import {
+  isAdminInstantCompetition,
+  resolveEffectiveInstantQuizStatus,
+  toPublicInstantWinner,
+} from "../domain/admin-instant-competition.js";
 
 export const resultsRouter = Router();
 resultsRouter.use(requireAuth, requireVerifiedEmail);
@@ -1288,10 +1293,30 @@ resultsRouter.get("/quizzes/:quizId/leaderboard", async (req, res, next) => {
     const quizId = String(req.params.quizId ?? "");
     const { snapshot, quiz } = await loadQuiz(quizId);
     if (!snapshot.exists || !quiz) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
-    if (quiz.status !== "RESULTS_FINALIZED") return fail(res, 409, "RESULTS_NOT_PUBLISHED", "The verified leaderboard has not been published yet.");
+    const isInstant = isAdminInstantCompetition(quiz);
+    const effectiveStatus = isInstant ? resolveEffectiveInstantQuizStatus(quiz) : String(quiz.status);
+    if (effectiveStatus !== "RESULTS_FINALIZED") return fail(res, 409, "RESULTS_NOT_PUBLISHED", "The verified leaderboard has not been published yet.");
+    const instantCompetitionWinner = isInstant ? toPublicInstantWinner(quiz.instantCompetition?.winner) : null;
     const boardRef = adminDb.collection("leaderboards").doc(quizId);
     const board = await boardRef.get();
-    if (!board.exists || board.data()?.status !== "FINALIZED") return fail(res, 404, "LEADERBOARD_NOT_FOUND", "Verified leaderboard not found.");
+    if (!board.exists || board.data()?.status !== "FINALIZED") {
+      if (isInstant) {
+        return res.json({
+          leaderboard: [],
+          myEntry: null,
+          participantCount: 0,
+          prizePoolMinor: 0,
+          currency: String(quiz.currency ?? "NGN"),
+          finalizedAt: quiz.instantCompetition?.endedWithoutWinnerAtMs
+            ? new Date(Number(quiz.instantCompetition.endedWithoutWinnerAtMs)).toISOString()
+            : null,
+          nextCursor: null,
+          instantCompetitionWinner,
+          endedWithoutWinner: !instantCompetitionWinner,
+        });
+      }
+      return fail(res, 404, "LEADERBOARD_NOT_FOUND", "Verified leaderboard not found.");
+    }
 
     const requestedLimit = Number.parseInt(String(req.query.limit ?? "50"), 10);
     const pageSize = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, requestedLimit)) : 50;
@@ -1315,20 +1340,11 @@ resultsRouter.get("/quizzes/:quizId/leaderboard", async (req, res, next) => {
     const hasMore = page.size > pageSize;
     const visibleDocs = hasMore ? page.docs.slice(0, pageSize) : page.docs;
     const legacyEntries = Array.isArray(summary.entries) ? summary.entries as Record<string, unknown>[] : null;
-    // Older finalized boards stored standings on the parent document rather
-    // than in the entries subcollection. Keep that representation pageable:
-    // each subsequent request must advance from the caller's rank cursor.
-    // Prefer the complete embedded snapshot when the subcollection is only
-    // partially migrated. A short subcollection page must not be mistaken for
-    // the end of the standings when the parent still contains more entries.
     const useLegacyEntries = Boolean(legacyEntries?.length)
       && (page.empty || legacyEntries!.length > page.size);
     const mergedLegacyEntries = useLegacyEntries ? (() => {
       const entriesByRank = new Map<number, Record<string, unknown>>();
       legacyEntries!.forEach((entry) => entriesByRank.set(Number(entry.rank ?? 0), entry));
-      // A partially migrated subcollection is the freshest source for rows it
-      // already contains. Overlay those records while using the embedded
-      // snapshot to fill gaps, without scanning the whole subcollection.
       page.docs.forEach((doc) => {
         const entry = doc.data();
         entriesByRank.set(Number(entry.rank ?? 0), entry);
@@ -1358,6 +1374,10 @@ resultsRouter.get("/quizzes/:quizId/leaderboard", async (req, res, next) => {
       currency: String(summary.currency ?? quiz.currency ?? "NGN"),
       finalizedAt: summary.finalizedAt?.toDate?.().toISOString?.() ?? null,
       nextCursor,
+      ...(isInstant ? {
+        instantCompetitionWinner,
+        endedWithoutWinner: !instantCompetitionWinner,
+      } : {}),
     });
   } catch (error) { next(error); }
 });

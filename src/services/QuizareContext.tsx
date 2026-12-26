@@ -15,6 +15,7 @@ import {
 import { auth, googleProvider } from './firebase';
 import { OFFICIAL_CATEGORIES } from '../data/categories';
 import { canAccessProtectedView, PROTECTED_APP_VIEWS, type ProtectedAppView } from '../domain/view-access';
+import { extractTrustedRolesFromClaims, hasAdminRole } from '../domain/auth-claims';
 import { buildRoute, readRouteFromLocation } from '../domain/app-routing';
 import type {
   AchievementRecord,
@@ -99,7 +100,7 @@ interface QuizareContextValue {
     questions: QuizQuestionPublic[];
     answerKeys: QuizAnswerKey[];
     submitImmediately: boolean;
-  }) => Promise<{ ok: boolean; quizId?: string; message: string }>;
+  }) => Promise<{ ok: boolean; quizId?: string; quiz?: Quiz; sharePath?: string; message: string }>;
   submitReviewerAction: (params: {
     quizId: string;
     decision: 'APPROVED' | 'CHANGES_REQUESTED';
@@ -257,17 +258,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         // Force refresh on subsequent auth transitions (notably a fresh sign-in)
         // so newly provisioned roles are picked up immediately.
         const tokenResult = await getIdTokenResult(fbUser, !isInitialAuthState);
-        const claims = tokenResult.claims;
-        const claimedRoles = Array.isArray(claims.roles)
-          ? claims.roles.filter((role): role is UserRole =>
-              ['PARTICIPANT', 'CREATOR', 'REVIEWER', 'MODERATOR', 'ADMIN'].includes(String(role))
-            )
-          : [];
-        roles = [...new Set<UserRole>([
-          ...roles,
-          ...claimedRoles,
-          ...(claims.admin === true ? ['ADMIN' as UserRole] : []),
-        ])];
+        roles = extractTrustedRolesFromClaims(tokenResult.claims);
       } catch (error) {
         const code = typeof error === 'object' && error !== null && 'code' in error
           ? String(error.code)
@@ -603,7 +594,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
           (registration) => registration.quizId === targetQuizId && registration.userId === currentUser?.uid,
         );
         const isAuthorizedAdminPreview = Boolean(
-          currentUser?.roles.includes('ADMIN') && quizzes.some((quiz) => quiz.id === targetQuizId),
+          targetQuizId && hasAdminRole(currentUser?.roles),
         );
         if (!targetQuizId || (!hasRegistration && !isAuthorizedAdminPreview)) {
           showToast('Register for this competition before entering the Live Arena.', 'error');
@@ -690,9 +681,10 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const refreshEmailVerificationStatus = async () => {
     if (!firebaseUser || !currentUser) throw new Error('Sign in to the account you want to verify.');
     await reload(firebaseUser);
-    await firebaseUser.getIdToken(true);
+    const tokenResult = await getIdTokenResult(firebaseUser, true);
+    const refreshedRoles = extractTrustedRolesFromClaims(tokenResult.claims);
     setUsers((previous) => (Array.isArray(previous) ? previous : []).map((user) => user.uid === firebaseUser.uid
-      ? { ...user, emailVerified: firebaseUser.emailVerified }
+      ? { ...user, emailVerified: firebaseUser.emailVerified, roles: refreshedRoles }
       : user));
     if (firebaseUser.emailVerified) {
       // Keep the route that prompted verification. The protected view now
@@ -731,8 +723,9 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         bio: saved.bio,
         phoneNumber: saved.phoneNumber ?? user.phoneNumber,
         email: saved.email || user.email,
-        emailVerified: saved.emailVerified,
-        roles: saved.roles,
+        emailVerified: firebaseUser.emailVerified,
+        // Never let profile updates replace Firebase custom-claim roles.
+        roles: user.roles,
         quizzesPlayed: saved.quizzesPlayed,
         quizzesWon: saved.quizzesWon,
         totalEarningsMinor: saved.totalEarningsMinor ?? user.totalEarningsMinor,
@@ -859,8 +852,11 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setQuizzes((previous) => [newQuiz, ...(Array.isArray(previous) ? previous : []).filter((item) => item.id !== newQuiz.id)]);
       setQuestionsByQuiz((previous) => ({ ...previous, [newQuiz.id]: questions.map((item, index) => ({ ...item, quizId: newQuiz.id, orderIndex: index })) }));
       setAnswerKeysByQuiz((previous) => ({ ...previous, [newQuiz.id]: answerKeys.map((item) => ({ ...item, quizId: newQuiz.id })) }));
-      appendAudit(submitImmediately ? 'QUIZ_SUBMITTED_FOR_REVIEW' : 'QUIZ_DRAFT_SAVED', newQuiz.id, `${currentUser.displayName} created "${newQuiz.title}".`);
-      return { ok: true, quizId: newQuiz.id, message: result.message };
+      const auditAction = newQuiz.competitionMode === 'ADMIN_INSTANT_COMPETITION'
+        ? 'ADMIN_INSTANT_COMPETITION_PUBLISHED'
+        : submitImmediately ? 'QUIZ_SUBMITTED_FOR_REVIEW' : 'QUIZ_DRAFT_SAVED';
+      appendAudit(auditAction, newQuiz.id, `${currentUser.displayName} created "${newQuiz.title}".`);
+      return { ok: true, quizId: newQuiz.id, quiz: newQuiz, sharePath: result.sharePath, message: result.message };
     } catch (error) {
       return { ok: false, message: error instanceof Error ? error.message : 'Unable to save this quiz.' };
     }

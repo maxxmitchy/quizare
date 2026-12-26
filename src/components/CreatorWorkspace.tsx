@@ -1,21 +1,28 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertCircle, ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown,
-  ChevronRight, Compass, Copy, FileText, Flag, Gift, LockKeyhole, Plus,
-  Send, ShieldCheck, Sparkles, Trash2, Users, Wallet,
+  AlertCircle, ArrowLeft, ArrowRight, BookOpen, Calendar, Check, ChevronDown,
+  ChevronRight, Compass, Copy, FileText, Flag, Gift, LockKeyhole, Play, Plus,
+  Send, ShieldCheck, Sparkles, Trash2, Users, Wallet, XCircle, Zap,
 } from 'lucide-react';
 import { BRAND_CONFIG, formatMinorCurrency } from '../config/brand';
+import { hasAdminRole } from '../domain/auth-claims';
 import { computeEnforcedRegistrationDeadline } from '../domain/registration';
 import { validateQuestionWithKey, validateQuizDraft } from '../domain/validation';
 import { useQuizare } from '../services/QuizareContext';
-import type { ChallengeType, DifficultyLevel, QuizAnswerKey, QuizQuestionPublic, QuizVisibility } from '../types/domain';
-import { ApiRequestError, fetchQuizQuestionSet, submitCategoryProposal, submitQuizForReview, updateQuizQuestionChanges, updateQuizLearningLinks, createRewardFundingCheckout, verifyRewardFundingAttempt } from '../services/quizareApi';
+import type { ChallengeType, CompetitionMode, DifficultyLevel, Quiz, QuizAnswerKey, QuizQuestionPublic, QuizVisibility } from '../types/domain';
+import { ApiRequestError, cancelInstantCompetitionThroughApi, fetchQuizQuestionSet, submitCategoryProposal, submitQuizForReview, updateInstantCompetitionThroughApi, updateQuizQuestionChanges, updateQuizLearningLinks, createRewardFundingCheckout, verifyRewardFundingAttempt } from '../services/quizareApi';
 import { QuestionBankPanel } from './QuestionBankPanel';
 import { SponsorManagerPanel } from './SponsorManagerPanel';
 import { MasterQuestionPicker } from './MasterQuestionPicker';
 import type { ApiMasterQuestion } from '../services/quizareApi';
 import { parseQuestionCsv, QUESTION_AI_PROMPT } from '../domain/questionCsv';
 import { createLearningTopic, fetchLearningCatalog, fetchLearningPath, fetchLearningTaxonomy, type LearningCatalog, type LearningLesson, type LearningTaxonomyNode } from '../services/learningApi';
+
+function toLocalDatetimeInputValue(ms: number): string {
+  const date = new Date(ms);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 
 interface EditableQuestionItem {
   id: string;
@@ -176,6 +183,20 @@ export const CreatorWorkspace: React.FC = () => {
     setLearningLessonIds((previous) => previous.filter((id) => !selectedCourseLessonIds.has(id)));
   }, [learningCatalog, selectedCourseLessonIds]);
 
+  const isAdmin = hasAdminRole(currentUser?.roles);
+  const [competitionMode, setCompetitionMode] = useState<CompetitionMode>('STANDARD');
+  const isInstantMode = isAdmin && competitionMode === 'ADMIN_INSTANT_COMPETITION';
+  const [closingDateInput, setClosingDateInput] = useState('');
+  const [zeroReviewAcknowledged, setZeroReviewAcknowledged] = useState(false);
+  const [publishedInstantBanner, setPublishedInstantBanner] = useState<{ quiz: Quiz; sharePath: string } | null>(null);
+  const [scheduleEditQuizId, setScheduleEditQuizId] = useState<string | null>(null);
+  const [scheduleEditStartInput, setScheduleEditStartInput] = useState('');
+  const [scheduleEditCloseInput, setScheduleEditCloseInput] = useState('');
+  const [scheduleEditBusy, setScheduleEditBusy] = useState(false);
+  const [cancelQuizId, setCancelQuizId] = useState<string | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelBusy, setCancelBusy] = useState(false);
+
   const [categoryId, setCategoryId] = useState(categories[0]?.id || 'cat-medical');
   const [customCategoryName, setCustomCategoryName] = useState('');
   const [customCategoryDesc, setCustomCategoryDesc] = useState('');
@@ -183,7 +204,7 @@ export const CreatorWorkspace: React.FC = () => {
   const [difficulty, setDifficulty] = useState<DifficultyLevel>('INTERMEDIATE');
   const [visibility, setVisibility] = useState<QuizVisibility>('PUBLIC');
   const [inviteCode] = useState(() => `QZ${Math.random().toString(36).slice(2, 7).toUpperCase()}`);
-  const defaultStart = new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString().slice(0, 16);
+  const defaultStart = toLocalDatetimeInputValue(Date.now() + 72 * 60 * 60 * 1000);
   const [startDateInput, setStartDateInput] = useState(defaultStart);
   const [questionTimerSeconds, setQuestionTimerSeconds] = useState<number>(BRAND_CONFIG.platformRules.defaultQuestionTimerSeconds);
   const [pointsPerCorrect, setPointsPerCorrect] = useState(10);
@@ -192,7 +213,7 @@ export const CreatorWorkspace: React.FC = () => {
   const [thirdPct, setThirdPct] = useState(20);
   const [challengeType, setChallengeType] = useState<ChallengeType>('STANDARD');
   const [rewardAmountNaira, setRewardAmountNaira] = useState('');
-  const [rewardEndDateInput, setRewardEndDateInput] = useState(() => new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16));
+  const [rewardEndDateInput, setRewardEndDateInput] = useState(() => toLocalDatetimeInputValue(Date.now() + 10 * 24 * 60 * 60 * 1000));
 
   const eligibleReviewers = users.filter((user) => user.uid !== currentUser?.uid);
   const [reviewerId, setReviewerId] = useState('');
@@ -559,19 +580,88 @@ export const CreatorWorkspace: React.FC = () => {
     } finally { setEditingBusy(false); }
   };
   const startTimeMs = new Date(startDateInput).getTime();
+  const closingTimeMs = closingDateInput.trim() ? new Date(closingDateInput).getTime() : NaN;
+  const effectiveInstantClosingMs = Number.isFinite(closingTimeMs)
+    ? closingTimeMs
+    : Number.isFinite(startTimeMs)
+      ? startTimeMs + 24 * 60 * 60 * 1000
+      : NaN;
   const overallDurationSeconds = questions.reduce((total, question) => total + (question.timerSeconds ?? questionTimerSeconds), 0) + Math.max(0, questions.length - 1) * 3 + (questions.length > 0 ? 1 : 0);
   const overallDurationLabel = `${Math.floor(overallDurationSeconds / 60)}m ${overallDurationSeconds % 60}s`;
   const overallEndTimeMs = startTimeMs + overallDurationSeconds * 1000;
-  const deadlineMs = computeEnforcedRegistrationDeadline(startTimeMs);
+  const deadlineMs = isInstantMode
+    ? effectiveInstantClosingMs
+    : computeEnforcedRegistrationDeadline(startTimeMs);
   // Paid registration is intentionally unavailable until payment processing is implemented.
   const entryFeeMinor = 0;
   const prizeSum = firstPct + secondPct + thirdPct;
   const rewardAmountMinor = /^\d+(?:\.\d{1,2})?$/.test(rewardAmountNaira.trim()) ? Math.round(Number(rewardAmountNaira) * 100) : 0;
   const rewardEndsAtMs = new Date(rewardEndDateInput).getTime();
-  const effectivePrizeSplit = challengeType === 'REWARD'
+  const effectivePrizeSplit = isInstantMode || challengeType === 'REWARD'
     ? { firstPercent: 100, secondPercent: 0, thirdPercent: 0 }
     : { firstPercent: firstPct, secondPercent: secondPct, thirdPercent: thirdPct };
   const reviewer = users.find((user) => user.uid === reviewerId);
+
+  const openInstantScheduleEditor = (quiz: Quiz) => {
+    setScheduleEditQuizId(quiz.id);
+    setScheduleEditStartInput(toLocalDatetimeInputValue(quiz.startTimeMs));
+    const closeMs = quiz.instantCompetition?.closingTimeMs ?? quiz.registrationDeadlineMs;
+    setScheduleEditCloseInput(Number.isFinite(closeMs) ? toLocalDatetimeInputValue(closeMs) : '');
+    setCancelQuizId(null);
+  };
+
+  const saveInstantScheduleEdit = async (quizId: string) => {
+    const nextStartMs = new Date(scheduleEditStartInput).getTime();
+    const nextCloseMs = scheduleEditCloseInput.trim() ? new Date(scheduleEditCloseInput).getTime() : undefined;
+    if (!Number.isFinite(nextStartMs) || nextStartMs < Date.now() + 60_000) {
+      showToast('Choose a start time at least 1 minute in the future.', 'error');
+      return;
+    }
+    if (nextCloseMs !== undefined && (!Number.isFinite(nextCloseMs) || nextCloseMs <= nextStartMs)) {
+      showToast('Closing time must be after the scheduled start time.', 'error');
+      return;
+    }
+    setScheduleEditBusy(true);
+    try {
+      const result = await updateInstantCompetitionThroughApi(quizId, {
+        startTimeMs: nextStartMs,
+        ...(nextCloseMs !== undefined ? { closingTimeMs: nextCloseMs } : {}),
+      });
+      showToast(result.message, 'success');
+      setScheduleEditQuizId(null);
+      if (publishedInstantBanner?.quiz.id === quizId) {
+        setPublishedInstantBanner({ quiz: result.quiz, sharePath: publishedInstantBanner.sharePath });
+      }
+      await refreshMyQuizWorkspace();
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Unable to update schedule.', 'error');
+    } finally {
+      setScheduleEditBusy(false);
+    }
+  };
+
+  const submitInstantCancellation = async (quizId: string) => {
+    const reason = cancelReason.trim();
+    if (reason.length < 5) {
+      showToast('Provide a cancellation reason of at least 5 characters.', 'error');
+      return;
+    }
+    setCancelBusy(true);
+    try {
+      const result = await cancelInstantCompetitionThroughApi(quizId, reason);
+      showToast(result.message, 'success');
+      setCancelQuizId(null);
+      setCancelReason('');
+      if (publishedInstantBanner?.quiz.id === quizId) {
+        setPublishedInstantBanner(null);
+      }
+      await refreshMyQuizWorkspace();
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Unable to cancel this competition.', 'error');
+    } finally {
+      setCancelBusy(false);
+    }
+  };
 
   const handleCategoryProposal = async () => {
     if (!currentUser) { setAuthModalOpen(true); return; }
@@ -695,9 +785,12 @@ export const CreatorWorkspace: React.FC = () => {
 
     const draftCheck = validateQuizDraft({
       title, description, categoryId: finalCategoryId, creatorId: currentUser.uid,
-      reviewerId, startTimeMs, registrationDeadlineMs: deadlineMs,
+      reviewerId: isInstantMode ? '' : reviewerId, startTimeMs, registrationDeadlineMs: deadlineMs,
       questionTimerSeconds, entryFeeMinor, questionCount: questions.length,
       prizeSplit: effectivePrizeSplit,
+      competitionMode: isInstantMode ? 'ADMIN_INSTANT_COMPETITION' : 'STANDARD',
+      zeroModeratorReviewAcknowledged: isInstantMode ? zeroReviewAcknowledged : undefined,
+      closingTimeMs: isInstantMode && Number.isFinite(closingTimeMs) ? closingTimeMs : undefined,
     });
 
     const allErrors = [...draftCheck.errors];
@@ -729,19 +822,28 @@ export const CreatorWorkspace: React.FC = () => {
     publishInFlightRef.current = true;
     setPublishing(true);
     try {
+      const effectiveSubmitImmediately = isInstantMode ? true : submitImmediately;
       const result = await createQuizWithQuestions({
         quiz: {
           title: title.trim(), description: description.trim(), categoryId: finalCategoryId,
           categoryName: finalCategoryName, difficulty, visibility,
           inviteCode: visibility === 'PRIVATE' ? inviteCode : undefined,
-          status: submitImmediately ? 'SUBMITTED_FOR_REVIEW' : 'DRAFT',
+          status: isInstantMode ? 'REGISTRATION_OPEN' : (effectiveSubmitImmediately ? 'SUBMITTED_FOR_REVIEW' : 'DRAFT'),
           creatorId: currentUser.uid, creatorName: currentUser.displayName,
-          reviewerId, reviewerName: reviewer?.displayName || 'Independent Reviewer',
+          reviewerId: isInstantMode ? '' : reviewerId,
+          reviewerName: isInstantMode ? 'Zero Moderator Review (Admin)' : (reviewer?.displayName || 'Independent Reviewer'),
           startTimeMs, registrationDeadlineMs: deadlineMs, questionTimerSeconds,
           entryFeeMinor, currency: BRAND_CONFIG.defaultCurrency, questionCount: publicQuestions.length,
           prizeSplit: effectivePrizeSplit,
-          challengeType,
-          ...(challengeType === 'REWARD' ? { rewardChallenge: {
+          challengeType: isInstantMode ? 'STANDARD' : challengeType,
+          ...(isInstantMode ? {
+            competitionMode: 'ADMIN_INSTANT_COMPETITION' as const,
+            reviewMode: 'ADMIN_ZERO_REVIEW' as const,
+            winnerPolicy: 'FIRST_PERFECT_COMPLETION' as const,
+            zeroModeratorReviewAcknowledged: true,
+            ...(Number.isFinite(closingTimeMs) ? { closingTimeMs } : {}),
+          } : {}),
+          ...(!isInstantMode && challengeType === 'REWARD' ? { rewardChallenge: {
             amountMinor: rewardAmountMinor, currency: BRAND_CONFIG.defaultCurrency,
             endsAtMs: rewardEndsAtMs, winnerRule: 'FIRST_PERFECT_SCORE' as const,
           } } : {}),
@@ -751,11 +853,17 @@ export const CreatorWorkspace: React.FC = () => {
           learningLessonIds,
           learningTopicIds,
         },
-        questions: publicQuestions, answerKeys, submitImmediately,
+        questions: publicQuestions, answerKeys, submitImmediately: effectiveSubmitImmediately,
       });
 
       if (result.ok) {
         showToast(result.message, 'success');
+        if (isInstantMode && result.quiz) {
+          setPublishedInstantBanner({
+            quiz: result.quiz,
+            sharePath: result.sharePath || `/quizzes/${result.quiz.id}`,
+          });
+        }
         changeTab('pipeline');
         setWizardStep(1);
         setTitle('');
@@ -764,6 +872,9 @@ export const CreatorWorkspace: React.FC = () => {
         setLearningLessonIds([]);
         setLearningTopicIds([]);
         setChallengeType('STANDARD');
+        setCompetitionMode('STANDARD');
+        setZeroReviewAcknowledged(false);
+        setClosingDateInput('');
         setRewardAmountNaira('');
         setQuestions([{
           id: `q_${Date.now().toString(36)}_1`, prompt: '', options: ['', '', '', ''],
@@ -790,7 +901,23 @@ export const CreatorWorkspace: React.FC = () => {
       if (categoryId === 'cat-custom' && (customCategoryName.trim().length < 3 || customCategoryDesc.trim().length < 15)) errors.push('Basics: complete the proposed category name and description.');
     }
     if (step === 2 || step === 6) {
-      if (!Number.isFinite(startTimeMs) || startTimeMs <= Date.now() + 24 * 60 * 60 * 1000) errors.push('Competition: choose a start time more than 24 hours from now.');
+      if (isInstantMode) {
+        if (!Number.isFinite(startTimeMs) || startTimeMs < Date.now() + 60_000) {
+          errors.push('Competition: choose a future start time at least 1 minute from now.');
+        }
+        if (closingDateInput.trim()) {
+          if (!Number.isFinite(closingTimeMs) || closingTimeMs < startTimeMs + overallDurationSeconds * 1000) {
+            errors.push('Competition: closing time must be after the scheduled start plus quiz duration.');
+          }
+        }
+        if (!zeroReviewAcknowledged) {
+          errors.push('Competition: acknowledge that this admin competition publishes without moderator review.');
+        }
+      } else {
+        if (!Number.isFinite(startTimeMs) || startTimeMs <= Date.now() + 24 * 60 * 60 * 1000) {
+          errors.push('Competition: choose a start time more than 24 hours from now.');
+        }
+      }
       if (!QUESTION_TIMER_OPTIONS.some((seconds) => seconds === questionTimerSeconds)) errors.push('Competition: choose a default timer from 5 to 60 seconds.');
       if (entryFeeMinor !== 0) errors.push('Competition: paid registration is not available yet.');
     }
@@ -809,15 +936,17 @@ export const CreatorWorkspace: React.FC = () => {
     }
     if (step === 4 || step === 6) {
       if (!Number.isInteger(pointsPerCorrect) || pointsPerCorrect < 1 || pointsPerCorrect > 100) errors.push('Rewards: points per correct answer must be between 1 and 100.');
-      if (challengeType === 'REWARD') {
-        if (!rewardAmountMinor || !Number.isSafeInteger(rewardAmountMinor) || rewardAmountMinor > 1_000_000_000_000) errors.push('Rewards: enter a valid positive reward amount with no more than two decimal places.');
-        if (!Number.isFinite(rewardEndsAtMs) || rewardEndsAtMs <= startTimeMs) errors.push('Rewards: expiry must be after the scheduled challenge start.');
-      } else if (prizeSum !== 100 || firstPct < secondPct || secondPct < thirdPct || [firstPct, secondPct, thirdPct].some((value) => !Number.isInteger(value) || value < 0 || value > 100)) {
-        errors.push('Rewards: prize percentages must descend and total exactly 100%.');
+      if (!isInstantMode) {
+        if (challengeType === 'REWARD') {
+          if (!rewardAmountMinor || !Number.isSafeInteger(rewardAmountMinor) || rewardAmountMinor > 1_000_000_000_000) errors.push('Rewards: enter a valid positive reward amount with no more than two decimal places.');
+          if (!Number.isFinite(rewardEndsAtMs) || rewardEndsAtMs <= startTimeMs) errors.push('Rewards: expiry must be after the scheduled challenge start.');
+        } else if (prizeSum !== 100 || firstPct < secondPct || secondPct < thirdPct || [firstPct, secondPct, thirdPct].some((value) => !Number.isInteger(value) || value < 0 || value > 100)) {
+          errors.push('Rewards: prize percentages must descend and total exactly 100%.');
+        }
       }
     }
     if (step === 5 || step === 6) {
-      if (!reviewerId || reviewerId === currentUser?.uid) errors.push('People: appoint an independent reviewer.');
+      if (!isInstantMode && (!reviewerId || reviewerId === currentUser?.uid)) errors.push('People: appoint an independent reviewer.');
     }
     return errors;
   };
@@ -844,12 +973,18 @@ export const CreatorWorkspace: React.FC = () => {
     const errors = validateWizardStep(wizardStep);
     if (errors.length) { setFormErrors(errors); showToast('Complete this section before continuing.', 'error'); return; }
     setFormErrors([]);
-    setWizardStep((step) => Math.min(6, step + 1) as 1 | 2 | 3 | 4 | 5 | 6);
+    setWizardStep((step) => {
+      if (isInstantMode && step === 4) return 6;
+      return Math.min(6, step + 1) as 1 | 2 | 3 | 4 | 5 | 6;
+    });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   const previousStep = () => {
     setFormErrors([]);
-    setWizardStep((step) => Math.max(1, step - 1) as 1 | 2 | 3 | 4 | 5 | 6);
+    setWizardStep((step) => {
+      if (isInstantMode && step === 6) return 4;
+      return Math.max(1, step - 1) as 1 | 2 | 3 | 4 | 5 | 6;
+    });
   };
 
   const StepHeading: React.FC<{ eyebrow: string; title: string; description: string; compact?: boolean }> = ({ eyebrow, title: heading, description: helper, compact = false }) => (
@@ -942,6 +1077,44 @@ export const CreatorWorkspace: React.FC = () => {
           <QuestionBankPanel categories={categories} isModerator={currentUser.roles.some((role) => role === 'MODERATOR' || role === 'ADMIN')} onImport={importBankQuestion} onAddMasterQuestions={addMasterQuestions} masterSelectedCount={questions.filter((item) => item.sourceMasterQuestionId).length} remainingCapacity={200 - questions.length} showToast={showToast} />
         ) : tab === 'pipeline' ? (
           <section className="space-y-3 sm:space-y-4">
+          {publishedInstantBanner && (() => {
+            const shareUrl = `${window.location.origin}${publishedInstantBanner.sharePath}`;
+            const closeMs = publishedInstantBanner.quiz.instantCompetition?.closingTimeMs ?? publishedInstantBanner.quiz.registrationDeadlineMs;
+            return (
+              <section data-testid="instant-publish-confirmation" role="status" className="rounded-2xl border border-emerald-300 bg-emerald-50/90 p-5 dark:border-emerald-700/50 dark:bg-emerald-950/25">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-700 dark:text-emerald-300">Published immediately · Zero moderator review</p>
+                    <h2 className="mt-1 font-display text-lg font-semibold text-neutral-950 dark:text-white">{publishedInstantBanner.quiz.title}</h2>
+                    <p className="mt-1 text-xs text-neutral-700 dark:text-neutral-200">
+                      Starts {new Date(publishedInstantBanner.quiz.startTimeMs).toLocaleString()} (local time)
+                      {Number.isFinite(closeMs) ? ` · Closes ${new Date(closeMs).toLocaleString()}` : ''}
+                    </p>
+                    <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200 bg-white px-3 py-2 dark:border-emerald-800/60 dark:bg-[var(--quizare-surface-ink)]">
+                      <code data-testid="instant-share-url" className="min-w-0 flex-1 truncate text-xs text-neutral-800 dark:text-neutral-200">{shareUrl}</code>
+                      <button
+                        type="button"
+                        data-testid="copy-instant-share-link"
+                        onClick={() => {
+                          void navigator.clipboard?.writeText(shareUrl);
+                          showToast('Competition link copied to clipboard.', 'success');
+                        }}
+                        className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg bg-[var(--quizare-brand-ink)] px-3 text-[11px] font-semibold text-white dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]"
+                      >
+                        <Copy className="h-3.5 w-3.5" /> Copy link
+                      </button>
+                    </div>
+                  </div>
+                  <button type="button" onClick={() => setPublishedInstantBanner(null)} className="rounded-lg px-2 py-1 text-xs font-semibold text-neutral-500 hover:bg-white/60 dark:hover:bg-white/10">Dismiss</button>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" data-testid="preview-published-instant-btn" onClick={() => navigate('live-arena', publishedInstantBanner.quiz.id)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 text-xs font-semibold text-emerald-900 dark:border-emerald-700 dark:bg-transparent dark:text-emerald-200"><Play className="h-3.5 w-3.5" /> Preview as participant</button>
+                  <button type="button" onClick={() => navigate('quiz-details', publishedInstantBanner.quiz.id)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 text-xs font-semibold text-neutral-700 dark:border-white/15 dark:bg-transparent dark:text-neutral-200">Open challenge <ChevronRight className="h-3.5 w-3.5" /></button>
+                </div>
+              </section>
+            );
+          })()}
+
           {fundingNotice && (
             <div role="status" className="mb-5 rounded-2xl border border-[var(--quizare-accent-strong)]/30 bg-[var(--quizare-accent-ink)]/10 p-4 dark:border-[var(--quizare-accent-ink)]/20">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1016,12 +1189,36 @@ export const CreatorWorkspace: React.FC = () => {
                 <p className="mt-2 text-sm text-neutral-500">Your saved drafts and submitted challenges will appear here.</p>
                 <button type="button" onClick={() => changeTab('wizard')} className="mt-5 rounded-xl bg-[var(--quizare-brand-ink)] px-5 py-3 text-xs font-semibold text-white dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">Create your first challenge</button>
               </div>
-            ) : myQuizzes.map((quiz) => (
-              <article key={quiz.id} className="flex flex-col justify-between gap-3 rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/[0.08] dark:bg-[var(--quizare-surface-ink)] sm:flex-row sm:items-center sm:gap-4 sm:p-5">
+            ) : myQuizzes.map((quiz) => {
+              const isQuizInstant = quiz.competitionMode === 'ADMIN_INSTANT_COMPETITION';
+              const canEditInstantSchedule = isAdmin && isQuizInstant && quiz.status === 'REGISTRATION_OPEN' && Date.now() < quiz.startTimeMs && !quiz.instantCompetition?.winner;
+              const canCancelInstant = isAdmin && isQuizInstant && !['CANCELLED', 'RESULTS_FINALIZED'].includes(String(quiz.status)) && !quiz.instantCompetition?.winner;
+              const instantShareUrl = `${window.location.origin}/quizzes/${quiz.id}`;
+              return (
+              <article key={quiz.id} className="space-y-3 rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/[0.08] dark:bg-[var(--quizare-surface-ink)] sm:p-5">
+                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400"><span>{quiz.categoryName}</span>{quiz.challengeType === 'REWARD' && <span className="rounded-full bg-[var(--quizare-accent-ink)]/20 px-2 py-0.5 text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]">Reward Challenge</span>}<span>·</span><span className="text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]">{quiz.status.replace(/_/g, ' ')}</span>{quiz.visibility === 'PRIVATE' && <span>· Private</span>}</div>
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">
+                    <span>{quiz.categoryName}</span>
+                    {quiz.challengeType === 'REWARD' && <span className="rounded-full bg-[var(--quizare-accent-ink)]/20 px-2 py-0.5 text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]">Reward Challenge</span>}
+                    {isQuizInstant && <span className="rounded-full bg-[var(--quizare-brand-soft)] px-2 py-0.5 text-[var(--quizare-brand-ink)] dark:bg-[var(--quizare-accent-ink)]/20 dark:text-[var(--quizare-accent-ink)]">Instant · First Perfect Wins</span>}
+                    <span>·</span>
+                    <span className="text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]">{quiz.status.replace(/_/g, ' ')}</span>
+                    {quiz.visibility === 'PRIVATE' && <span>· Private</span>}
+                  </div>
                   <h2 className="mt-2 max-w-3xl break-words font-display text-base font-semibold leading-snug text-[var(--quizare-brand-ink)] dark:text-white sm:text-lg">{quiz.title}</h2>
-                  <p className="mt-1 text-xs text-neutral-500">{quiz.questionCount} questions · {quiz.registeredCount} registered · Entry {formatMinorCurrency(quiz.entryFeeMinor, quiz.currency)}</p>
+                  <p className="mt-1 text-xs text-neutral-500">
+                    {quiz.questionCount} questions · {quiz.registeredCount} registered · Entry {formatMinorCurrency(quiz.entryFeeMinor, quiz.currency)}
+                    {isQuizInstant && ` · Starts ${new Date(quiz.startTimeMs).toLocaleString()}`}
+                  </p>
+                  {isQuizInstant && quiz.instantCompetition?.winner && (
+                    <p className="mt-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                      Confirmed winner: {quiz.instantCompetition.winner.userName} (@{quiz.instantCompetition.winner.handle}) · {quiz.instantCompetition.winner.correctCount}/{quiz.instantCompetition.winner.totalQuestions}
+                    </p>
+                  )}
+                  {isQuizInstant && quiz.status === 'CANCELLED' && quiz.instantCompetition?.cancelReason && (
+                    <p className="mt-1.5 text-xs text-red-600 dark:text-red-300">Cancelled: {quiz.instantCompetition.cancelReason}</p>
+                  )}
                   {quiz.challengeType === 'REWARD' && quiz.rewardChallenge && <p className="mt-2 text-xs font-medium text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]">Reward: {formatMinorCurrency(quiz.rewardChallenge.amountMinor, quiz.rewardChallenge.currency)} · {quiz.rewardChallenge.status === 'EXPIRED' ? 'Expired — awaiting no-winner refund review' : quiz.rewardChallenge.fundingStatus === 'VERIFIED' ? 'Funding verified' : quiz.rewardChallenge.fundingStatus === 'REFUND_PENDING' ? 'Refund requested — awaiting independent confirmation' : quiz.rewardChallenge.fundingStatus === 'REFUNDED' ? 'Reward refunded' : quiz.rewardChallenge.fundingStatus === 'RECONCILIATION_REQUIRED' ? 'Funding requires reconciliation' : 'Funding pending — activation locked'}</p>}
                   {quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.fundingStatus !== 'VERIFIED'
                     && quiz.status === 'APPROVED' && quiz.rewardChallenge?.status === 'AWAITING_FUNDING' && (
@@ -1040,14 +1237,49 @@ export const CreatorWorkspace: React.FC = () => {
                   {quiz.visibility === 'PRIVATE' && quiz.inviteCode && <p className="mt-2 font-mono text-xs text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]">Invite code: {quiz.inviteCode}</p>}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                  {isQuizInstant && (
+                    <button type="button" onClick={() => { void navigator.clipboard?.writeText(instantShareUrl); showToast('Competition link copied.', 'success'); }} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-neutral-200 px-3 text-xs font-semibold text-neutral-700 dark:border-white/10 dark:text-neutral-200"><Copy className="h-3.5 w-3.5" /> Copy link</button>
+                  )}
+                  {canEditInstantSchedule && (
+                    <button type="button" onClick={() => openInstantScheduleEditor(quiz)} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-neutral-200 px-3 text-xs font-semibold text-neutral-700 dark:border-white/10 dark:text-neutral-200"><Calendar className="h-3.5 w-3.5" /> Edit schedule</button>
+                  )}
+                  {canCancelInstant && (
+                    <button type="button" onClick={() => { setCancelQuizId(quiz.id); setCancelReason(''); setScheduleEditQuizId(null); }} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-red-200 px-3 text-xs font-semibold text-red-700 dark:border-red-900/60 dark:text-red-300"><XCircle className="h-3.5 w-3.5" /> Cancel</button>
+                  )}
                   <button type="button" onClick={() => void openQuestionSetViewer(quiz.id)} disabled={viewingQuestionSetBusyId !== null} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-neutral-200 px-4 text-xs font-semibold text-neutral-700 disabled:opacity-50 dark:border-white/10 dark:text-neutral-200">{viewingQuestionSetBusyId === quiz.id ? 'Loading questions…' : 'View questions'}</button>
-                  {QUESTION_EDITABLE_STATUSES.has(String(quiz.status)) && quiz.startTimeMs - Date.now() > QUESTION_EDIT_CUTOFF_MS && <button type="button" onClick={() => void beginQuestionSetEdit(quiz.id, true)} disabled={editingBusy} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-[var(--quizare-accent-strong)]/50 px-4 text-xs font-semibold text-[var(--quizare-accent-deep)] disabled:opacity-50 dark:border-[var(--quizare-accent-ink)]/30 dark:text-[var(--quizare-accent-ink)]">Manage Learn links</button>}
-                  {QUESTION_EDITABLE_STATUSES.has(String(quiz.status)) && quiz.startTimeMs - Date.now() > QUESTION_EDIT_CUTOFF_MS && <button type="button" onClick={() => void beginQuestionSetEdit(quiz.id)} disabled={editingBusy} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--quizare-brand-ink)] px-4 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">{editingBusy ? 'Loading…' : 'Edit questions'}</button>}
-                  {['DRAFT', 'CHANGES_REQUESTED'].includes(quiz.status) && <button type="button" onClick={() => void resubmitUpdatedDraft(quiz.id)} disabled={resubmittingQuizId !== null} className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl border border-[var(--quizare-accent-strong)] px-4 text-xs font-semibold text-[var(--quizare-accent-deep)] disabled:opacity-50 dark:border-[var(--quizare-accent-ink)]/40 dark:text-[var(--quizare-accent-ink)]">{resubmittingQuizId === quiz.id ? 'Submitting…' : 'Submit for review'}</button>}
+                  {!isQuizInstant && QUESTION_EDITABLE_STATUSES.has(String(quiz.status)) && quiz.startTimeMs - Date.now() > QUESTION_EDIT_CUTOFF_MS && <button type="button" onClick={() => void beginQuestionSetEdit(quiz.id, true)} disabled={editingBusy} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-[var(--quizare-accent-strong)]/50 px-4 text-xs font-semibold text-[var(--quizare-accent-deep)] disabled:opacity-50 dark:border-[var(--quizare-accent-ink)]/30 dark:text-[var(--quizare-accent-ink)]">Manage Learn links</button>}
+                  {!isQuizInstant && QUESTION_EDITABLE_STATUSES.has(String(quiz.status)) && quiz.startTimeMs - Date.now() > QUESTION_EDIT_CUTOFF_MS && <button type="button" onClick={() => void beginQuestionSetEdit(quiz.id)} disabled={editingBusy} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--quizare-brand-ink)] px-4 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">{editingBusy ? 'Loading…' : 'Edit questions'}</button>}
+                  {!isQuizInstant && ['DRAFT', 'CHANGES_REQUESTED'].includes(quiz.status) && <button type="button" onClick={() => void resubmitUpdatedDraft(quiz.id)} disabled={resubmittingQuizId !== null} className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl border border-[var(--quizare-accent-strong)] px-4 text-xs font-semibold text-[var(--quizare-accent-deep)] disabled:opacity-50 dark:border-[var(--quizare-accent-ink)]/40 dark:text-[var(--quizare-accent-ink)]">{resubmittingQuizId === quiz.id ? 'Submitting…' : 'Submit for review'}</button>}
                   <button type="button" onClick={() => navigate('quiz-details', quiz.id)} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-neutral-200 px-4 text-xs font-semibold transition hover:bg-neutral-50 dark:border-white/10 dark:hover:bg-white/[0.05]">Open challenge <ChevronRight className="h-4 w-4" /></button>
                 </div>
+                </div>
+                {scheduleEditQuizId === quiz.id && (
+                  <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4 dark:border-white/10 dark:bg-white/[0.03]">
+                    <p className="text-xs font-semibold text-[var(--quizare-brand-ink)] dark:text-white">Update scheduled window (shown in your local time, stored in UTC)</p>
+                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                      <label className="text-xs font-medium text-neutral-600 dark:text-neutral-300">Start date &amp; time<input type="datetime-local" value={scheduleEditStartInput} onChange={(event) => setScheduleEditStartInput(event.target.value)} className={inputClass} /></label>
+                      <label className="text-xs font-medium text-neutral-600 dark:text-neutral-300">Closing date &amp; time (optional)<input type="datetime-local" value={scheduleEditCloseInput} onChange={(event) => setScheduleEditCloseInput(event.target.value)} className={inputClass} /></label>
+                    </div>
+                    <div className="mt-3 flex flex-wrap justify-end gap-2">
+                      <button type="button" onClick={() => setScheduleEditQuizId(null)} disabled={scheduleEditBusy} className="min-h-9 rounded-lg border border-neutral-200 px-3 text-xs font-semibold text-neutral-600 dark:border-white/10 dark:text-neutral-300">Cancel</button>
+                      <button type="button" onClick={() => void saveInstantScheduleEdit(quiz.id)} disabled={scheduleEditBusy} className="min-h-9 rounded-lg bg-[var(--quizare-brand-ink)] px-4 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">{scheduleEditBusy ? 'Saving…' : 'Save schedule'}</button>
+                    </div>
+                  </div>
+                )}
+                {cancelQuizId === quiz.id && (
+                  <div className="rounded-xl border border-red-200 bg-red-50/70 p-4 dark:border-red-900/50 dark:bg-red-950/20">
+                    <p className="text-xs font-semibold text-red-800 dark:text-red-200">Cancel this competition</p>
+                    <p className="mt-1 text-[11px] text-red-700 dark:text-red-300">Cancelling blocks new participation and shows a cancellation banner on the shared challenge link.</p>
+                    <textarea value={cancelReason} onChange={(event) => setCancelReason(event.target.value)} rows={2} maxLength={400} placeholder="State the reason for cancellation (minimum 5 characters)…" className="mt-2 w-full rounded-lg border border-red-200 bg-white px-3 py-2 text-xs text-neutral-900 dark:border-red-900 dark:bg-[var(--quizare-surface-ink)] dark:text-white" />
+                    <div className="mt-3 flex flex-wrap justify-end gap-2">
+                      <button type="button" onClick={() => setCancelQuizId(null)} disabled={cancelBusy} className="min-h-9 rounded-lg border border-neutral-200 bg-white px-3 text-xs font-semibold text-neutral-600 dark:border-white/10 dark:bg-transparent dark:text-neutral-300">Keep open</button>
+                      <button type="button" onClick={() => void submitInstantCancellation(quiz.id)} disabled={cancelBusy || cancelReason.trim().length < 5} className="min-h-9 rounded-lg bg-red-600 px-4 text-xs font-semibold text-white disabled:opacity-40">{cancelBusy ? 'Cancelling…' : 'Confirm cancellation'}</button>
+                    </div>
+                  </div>
+                )}
               </article>
-            ))}
+              );
+            })}
           </section>
         ) : (
           <div className={editingQuizId ? 'grid gap-4 lg:grid-cols-1' : 'grid gap-4 lg:grid-cols-[248px_minmax(0,1fr)] lg:gap-6'}>
@@ -1057,16 +1289,17 @@ export const CreatorWorkspace: React.FC = () => {
               <nav aria-label="Challenge creation steps" className="flex gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:gap-1.5 lg:overflow-visible lg:pb-0">
                 {STEPS.map((step) => {
                   const Icon = step.icon;
+                  const skipped = isInstantMode && step.id === 5;
                   const active = wizardStep === step.id;
-                  const complete = wizardStep > step.id;
-                  return <button key={step.id} type="button" aria-current={active ? 'step' : undefined} onClick={() => { if (step.id <= wizardStep) { setWizardStep(step.id); setFormErrors([]); } }} disabled={step.id > wizardStep} className={`flex min-w-[64px] shrink-0 flex-col items-center gap-1 rounded-xl px-1.5 py-2 text-center transition sm:min-w-[76px] sm:gap-1.5 lg:w-full lg:min-w-0 lg:flex-row lg:gap-3 lg:px-3 lg:py-3 lg:text-left ${active ? 'bg-[var(--quizare-brand-soft)] dark:bg-[var(--quizare-accent-ink)]/10' : step.id > wizardStep ? 'cursor-not-allowed opacity-40' : 'hover:bg-neutral-50 dark:hover:bg-white/[0.04]'}`}>
+                  const complete = wizardStep > step.id && !skipped;
+                  return <button key={step.id} type="button" aria-current={active ? 'step' : undefined} onClick={() => { if (!skipped && step.id <= wizardStep) { setWizardStep(step.id); setFormErrors([]); } }} disabled={skipped || step.id > wizardStep} className={`flex min-w-[64px] shrink-0 flex-col items-center gap-1 rounded-xl px-1.5 py-2 text-center transition sm:min-w-[76px] sm:gap-1.5 lg:w-full lg:min-w-0 lg:flex-row lg:gap-3 lg:px-3 lg:py-3 lg:text-left ${active ? 'bg-[var(--quizare-brand-soft)] dark:bg-[var(--quizare-accent-ink)]/10' : skipped || step.id > wizardStep ? 'cursor-not-allowed opacity-40' : 'hover:bg-neutral-50 dark:hover:bg-white/[0.04]'}`}>
                     <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg sm:h-8 sm:w-8 lg:h-9 lg:w-9 lg:rounded-xl ${active ? 'bg-[var(--quizare-brand-ink)] text-white dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]' : complete ? 'bg-[var(--quizare-success-soft)] text-[var(--quizare-success-strong)] dark:bg-[var(--quizare-success-strong)]/20 dark:text-[var(--quizare-success-text)]' : 'bg-neutral-100 text-neutral-400 dark:bg-white/[0.06]'}`}>{complete ? <Check className="h-4 w-4" /> : <Icon className="h-4 w-4" />}</span>
-                    <span className="min-w-0 flex-1"><span className={`block text-[10px] font-semibold leading-tight sm:text-[11px] lg:text-xs ${active ? 'text-[var(--quizare-brand-ink)] dark:text-[var(--quizare-accent-ink)]' : 'text-neutral-700 dark:text-neutral-300'}`}>{step.title}</span><span className="mt-0.5 hidden text-xs text-neutral-400 lg:block">{step.subtitle}</span></span>
+                    <span className="min-w-0 flex-1"><span className={`block text-[10px] font-semibold leading-tight sm:text-[11px] lg:text-xs ${active ? 'text-[var(--quizare-brand-ink)] dark:text-[var(--quizare-accent-ink)]' : 'text-neutral-700 dark:text-neutral-300'}`}>{step.title}</span><span className="mt-0.5 hidden text-xs text-neutral-400 lg:block">{skipped ? 'Skipped (Zero review)' : step.subtitle}</span></span>
                     {active && <ChevronRight className="hidden h-4 w-4 text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)] lg:block" />}
                   </button>;
                 })}
               </nav>
-              <div className="mt-3 hidden rounded-xl bg-[var(--quizare-canvas-warm)] p-3 dark:bg-white/[0.04] lg:block"><div className="flex items-center gap-2 text-[11px] font-semibold text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]"><Sparkles className="h-3.5 w-3.5" /> BUILT FOR FAIR PLAY</div><p className="mt-2 type-helper text-neutral-500">{challengeType === 'REWARD' ? 'An independent reviewer checks your questions. The reward must also be fully funded and verified before activation.' : 'An independent reviewer checks your questions. A separate moderator oversees the competition before registration opens.'}</p></div>
+              <div className="mt-3 hidden rounded-xl bg-[var(--quizare-canvas-warm)] p-3 dark:bg-white/[0.04] lg:block"><div className="flex items-center gap-2 text-[11px] font-semibold text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]"><Sparkles className="h-3.5 w-3.5" /> {isInstantMode ? 'ADMIN INSTANT MODE' : 'BUILT FOR FAIR PLAY'}</div><p className="mt-2 type-helper text-neutral-500">{isInstantMode ? 'Publishes immediately without moderator review. First eligible participant to complete every question with 100% accuracy wins.' : challengeType === 'REWARD' ? 'An independent reviewer checks your questions. The reward must also be fully funded and verified before activation.' : 'An independent reviewer checks your questions. A separate moderator oversees the competition before registration opens.'}</p></div>
             </aside>}
 
             <section className="min-w-0 rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm shadow-neutral-900/[0.02] dark:border-white/[0.08] dark:bg-[var(--quizare-surface-ink)] sm:rounded-[24px] sm:p-6 lg:p-8">
@@ -1088,14 +1321,49 @@ export const CreatorWorkspace: React.FC = () => {
 
               {wizardStep === 2 && <>
                 <StepHeading eyebrow="02 / The format" title="Set the challenge format." description="Choose when the challenge happens, how quickly participants answer, and whether entry is free or paid." />
+                {isAdmin && (
+                  <div data-testid="competition-mode-selector" className="mb-6 space-y-3 rounded-2xl border border-neutral-200 bg-[var(--quizare-canvas-warm)] p-4 dark:border-white/10 dark:bg-white/[0.03]">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">Administrator publishing mode</p>
+                      <p className="mt-1 text-xs text-neutral-500">Standard creator quizzes always require independent review. Administrators may publish scheduled instant competitions directly.</p>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <button type="button" onClick={() => { setCompetitionMode('STANDARD'); setZeroReviewAcknowledged(false); }} className={`rounded-xl border p-3.5 text-left transition ${!isInstantMode ? 'border-[var(--quizare-accent-strong)] bg-white shadow-sm dark:bg-[var(--quizare-surface-ink)]' : 'border-neutral-200 bg-white/60 dark:border-white/10 dark:bg-transparent'}`}>
+                        <span className="flex items-center gap-2 text-xs font-semibold text-[var(--quizare-brand-ink)] dark:text-white"><ShieldCheck className="h-4 w-4 text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]" /> Standard moderated quiz</span>
+                        <span className="mt-1 block text-[11px] leading-5 text-neutral-500">Independent reviewer approval required before registration opens.</span>
+                      </button>
+                      <button type="button" data-testid="select-admin-instant-mode" onClick={() => { setCompetitionMode('ADMIN_INSTANT_COMPETITION'); setChallengeType('STANDARD'); }} className={`rounded-xl border p-3.5 text-left transition ${isInstantMode ? 'border-[var(--quizare-accent-strong)] bg-white shadow-sm dark:bg-[var(--quizare-surface-ink)]' : 'border-neutral-200 bg-white/60 dark:border-white/10 dark:bg-transparent'}`}>
+                        <span className="flex items-center gap-2 text-xs font-semibold text-[var(--quizare-brand-ink)] dark:text-white"><Zap className="h-4 w-4 text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]" /> Admin Instant Competition</span>
+                        <span className="mt-1 block text-[11px] leading-5 text-neutral-500">Zero moderator review · scheduled UTC start · first 100% completion wins.</span>
+                      </button>
+                    </div>
+                    {isInstantMode && (
+                      <div data-testid="zero-review-warning" className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-200">
+                        <p className="font-semibold">Zero Moderator Review Warning</p>
+                        <p className="mt-1 text-[11px] leading-5">This competition bypasses independent moderator review and publishes immediately with a shareable link. You are accountable for question accuracy, answer keys, and schedule integrity. Real-money payments and payouts remain disabled.</p>
+                        <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-xs font-semibold">
+                          <input data-testid="zero-review-ack" type="checkbox" checked={zeroReviewAcknowledged} onChange={(event) => setZeroReviewAcknowledged(event.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--quizare-brand-ink)]" />
+                          <span>I acknowledge this admin competition publishes immediately without moderator review.</span>
+                        </label>
+                      </div>
+                    )}
+                  </div>
+                )}
                 <div className="grid gap-5 sm:grid-cols-2">
-                  <label className={labelClass}>Start date and time<input className={inputClass} type="datetime-local" value={startDateInput} onChange={(event) => setStartDateInput(event.target.value)} /><span className="mt-1 block text-[11px] font-normal text-neutral-400">Registration closes automatically 24 hours before the start.</span></label>
-                  <label className={labelClass}>Time per question<select className={inputClass} value={questionTimerSeconds} onChange={(event) => setQuestionTimerSeconds(Number(event.target.value))}>{QUESTION_TIMER_OPTIONS.map((seconds) => <option key={seconds} value={seconds}>{seconds} seconds</option>)}</select><span className="mt-1 block text-[11px] font-normal text-neutral-400">New challenges default to 15 seconds. Choose up to 60 seconds when a question needs more reading time.</span></label>
+                  <label className={labelClass}>Start date and time<input data-testid="start-datetime-input" className={inputClass} type="datetime-local" value={startDateInput} onChange={(event) => setStartDateInput(event.target.value)} /><span className="mt-1 block text-[11px] font-normal text-neutral-400">{isInstantMode ? 'Shown in your local timezone, stored in UTC and enforced by the server. Schedule at least 1 minute from now.' : 'Registration closes automatically 24 hours before the start.'}</span></label>
+                  {isInstantMode ? (
+                    <label className={labelClass}>Closing date and time (optional)<input data-testid="instant-closing-input" className={inputClass} type="datetime-local" value={closingDateInput} onChange={(event) => setClosingDateInput(event.target.value)} /><span className="mt-1 block text-[11px] font-normal text-neutral-400">Defaults to 24 hours after start. Closes earlier as soon as the first 100% perfect score is confirmed.</span></label>
+                  ) : (
+                    <label className={labelClass}>Time per question<select className={inputClass} value={questionTimerSeconds} onChange={(event) => setQuestionTimerSeconds(Number(event.target.value))}>{QUESTION_TIMER_OPTIONS.map((seconds) => <option key={seconds} value={seconds}>{seconds} seconds</option>)}</select><span className="mt-1 block text-[11px] font-normal text-neutral-400">New challenges default to 15 seconds. Choose up to 60 seconds when a question needs more reading time.</span></label>
+                  )}
+                  {isInstantMode && (
+                    <label className={labelClass}>Time per question<select className={inputClass} value={questionTimerSeconds} onChange={(event) => setQuestionTimerSeconds(Number(event.target.value))}>{QUESTION_TIMER_OPTIONS.map((seconds) => <option key={seconds} value={seconds}>{seconds} seconds</option>)}</select><span className="mt-1 block text-[11px] font-normal text-neutral-400">Participants must finish all questions in one continuous sitting.</span></label>
+                  )}
                   <div className="rounded-xl border border-[var(--quizare-accent-strong)]/25 bg-[var(--quizare-accent-ink)]/[0.07] p-4 dark:border-[var(--quizare-accent-ink)]/20">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">Fixed overall time limit</p>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">{isInstantMode ? 'Sitting duration per participant' : 'Fixed overall time limit'}</p>
                     <p className="mt-2 text-lg font-semibold text-neutral-900 dark:text-white">{overallDurationLabel}</p>
-                    <p className="mt-1 text-[11px] leading-5 text-neutral-500 dark:text-neutral-400">Calculated from every question timer, including the answer reveal and transition allowance. The deadline is anchored to the scheduled start and cannot be extended by refreshing.</p>
-                    <p className="mt-2 text-xs font-semibold text-neutral-700 dark:text-neutral-200">Scheduled end: {Number.isFinite(overallEndTimeMs) ? new Date(overallEndTimeMs).toLocaleString() : "—"}</p>
+                    <p className="mt-1 text-[11px] leading-5 text-neutral-500 dark:text-neutral-400">{isInstantMode ? 'Each participant completes every question in one sitting within the scheduled open window. First 100% accurate completion wins immediately.' : 'Calculated from every question timer, including the answer reveal and transition allowance. The deadline is anchored to the scheduled start and cannot be extended by refreshing.'}</p>
+                    <p className="mt-2 text-xs font-semibold text-neutral-700 dark:text-neutral-200">{isInstantMode ? `Window closes: ${Number.isFinite(effectiveInstantClosingMs) ? new Date(effectiveInstantClosingMs).toLocaleString() : '—'}` : `Scheduled end: ${Number.isFinite(overallEndTimeMs) ? new Date(overallEndTimeMs).toLocaleString() : '—'}`}</p>
                   </div>
                   <label className={labelClass}>Entry fee<input className={inputClass} type="text" value="Free — ₦0" readOnly disabled /><span className="mt-1 block text-[11px] font-normal text-neutral-400">All challenges are currently free to enter. Paid registration will be enabled only after secure payment processing is available.</span></label>
                   <div><span className={labelClass}>Who can participate?</span><div className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -1300,30 +1568,45 @@ export const CreatorWorkspace: React.FC = () => {
               </>}
 
               {wizardStep === 4 && <>
-                <StepHeading eyebrow="04 / The rewards" title="Choose what makes this challenge matter." description="Keep the existing shared prize model, or create a Reward Challenge with one creator-funded reward and one winner." />
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${challengeType === 'STANDARD' ? 'border-[var(--quizare-accent-strong)] bg-[var(--quizare-accent-ink)]/10' : 'border-neutral-200 dark:border-white/10'}`}><input type="radio" name="challengeType" checked={challengeType === 'STANDARD'} onChange={() => setChallengeType('STANDARD')} className="mt-1 accent-[var(--quizare-brand-ink)]" /><span><span className="block text-sm font-semibold">Standard challenge</span><span className="mt-1 block text-[11px] leading-relaxed text-neutral-500">Free entry with the existing top-three prize distribution.</span></span></label>
-                  <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${challengeType === 'REWARD' ? 'border-[var(--quizare-accent-strong)] bg-[var(--quizare-accent-ink)]/10' : 'border-neutral-200 dark:border-white/10'}`}><input type="radio" name="challengeType" checked={challengeType === 'REWARD'} onChange={() => setChallengeType('REWARD')} className="mt-1 accent-[var(--quizare-brand-ink)]" /><span><span className="block text-sm font-semibold">Reward Challenge</span><span className="mt-1 block text-[11px] leading-relaxed text-neutral-500">One verified perfect-score winner receives the entire reward.</span></span></label>
-                </div>
-                <div className="mt-5 grid gap-5 sm:grid-cols-2">
-                  <label className={labelClass}>Points per correct answer<input className={inputClass} type="number" min={1} max={100} value={pointsPerCorrect} onChange={(event) => setPointsPerCorrect(Number(event.target.value))} /><span className="mt-1 block text-[11px] font-normal text-neutral-400">No negative marking by default.</span></label>
-                  <div className="rounded-xl bg-[var(--quizare-canvas-warm)] p-4 dark:bg-white/[0.04]"><div className="flex items-center gap-2 text-xs font-semibold"><Wallet className="h-4 w-4 text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]" /> Entry model</div><p className="mt-2 text-sm font-semibold">Free to enter</p><p className="mt-1 text-[11px] leading-relaxed text-neutral-500">Reward Challenges do not charge participants an entry fee.</p></div>
-                </div>
-                {challengeType === 'REWARD' ? <div className="mt-6 rounded-2xl border border-neutral-200 p-5 dark:border-white/10">
-                  <div className="flex items-center gap-2 text-sm font-semibold"><Gift className="h-4 w-4 text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]" /> Creator-funded reward</div>
-                  <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                    <label className={labelClass}>Reward amount (NGN)<input className={inputClass} type="number" min="1" step="0.01" inputMode="decimal" value={rewardAmountNaira} onChange={(event) => setRewardAmountNaira(event.target.value)} placeholder="e.g. 50000" /><span className="mt-1 block text-[11px] font-normal text-neutral-400">The full amount goes to one eligible winner. Enter naira; the platform stores kobo.</span></label>
-                    <label className={labelClass}>Challenge closes<input className={inputClass} type="datetime-local" min={Number.isFinite(startTimeMs) ? new Date(startTimeMs + 60_000).toISOString().slice(0, 16) : undefined} value={rewardEndDateInput} onChange={(event) => setRewardEndDateInput(event.target.value)} /><span className="mt-1 block text-[11px] font-normal text-neutral-400">Must be after the scheduled start time.</span></label>
+                <StepHeading eyebrow="04 / The rewards" title={isInstantMode ? 'Winner rule and scoring.' : 'Choose what makes this challenge matter.'} description={isInstantMode ? 'Admin Instant Competitions award the first eligible participant who completes every question with 100% accuracy.' : 'Keep the existing shared prize model, or create a Reward Challenge with one creator-funded reward and one winner.'} />
+                {isInstantMode ? (
+                  <div className="space-y-5">
+                    <div className="rounded-2xl border border-[var(--quizare-accent-strong)]/30 bg-[var(--quizare-accent-ink)]/10 p-5 dark:border-[var(--quizare-accent-ink)]/20">
+                      <p className="text-xs font-bold uppercase tracking-wider text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]">Winner rule · First Perfect Completion Wins</p>
+                      <p className="mt-2 text-xs leading-5 text-neutral-700 dark:text-neutral-200">The server records accepted submissions atomically. Exactly one verified participant who answers 100% of questions correctly in one sitting wins and closes the competition. Real-money payments and payouts are disabled.</p>
+                    </div>
+                    <div className="grid gap-5 sm:grid-cols-2">
+                      <label className={labelClass}>Points per correct answer<input className={inputClass} type="number" min={1} max={100} value={pointsPerCorrect} onChange={(event) => setPointsPerCorrect(Number(event.target.value))} /><span className="mt-1 block text-[11px] font-normal text-neutral-400">No negative marking by default.</span></label>
+                      <div className="rounded-xl bg-[var(--quizare-canvas-warm)] p-4 dark:bg-white/[0.04]"><div className="flex items-center gap-2 text-xs font-semibold"><Wallet className="h-4 w-4 text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]" /> Entry model</div><p className="mt-2 text-sm font-semibold">Free to enter</p><p className="mt-1 text-[11px] leading-relaxed text-neutral-500">No real-money fees or automated disbursements are active.</p></div>
+                    </div>
                   </div>
-                  <div className="mt-4 rounded-xl bg-[var(--quizare-canvas-warm)] p-4 dark:bg-white/[0.04]"><p className="text-xs font-semibold">Winner rule: First perfect score wins</p><p className="mt-1 text-[11px] leading-relaxed text-neutral-500">The server records accepted submission order. One participant receives 100% of the reward, subject to integrity review. If nobody qualifies before expiry, the reward is eligible for refund under the published terms.</p></div>
-                  <div className="mt-3 rounded-xl border border-[var(--quizare-warning-border)] bg-[var(--quizare-warning-surface)] p-3 text-[11px] leading-relaxed text-[var(--quizare-accent-deep)] dark:border-[var(--quizare-accent-ink)]/20 dark:bg-[var(--quizare-accent-ink)]/10 dark:text-[var(--quizare-accent-ink)]">Funding and payouts are not enabled yet. You can prepare and submit this challenge for review, but it cannot be activated or accept participants until verified funding is available.</div>
-                </div> : <div className="mt-6 rounded-2xl border border-neutral-200 p-5 dark:border-white/10">
-                  <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-base font-semibold">Top-three distribution</h3><p className="mt-1 text-[11px] text-neutral-500">All percentages must total exactly 100%.</p></div><span className={`rounded-full px-3 py-1 text-[11px] font-bold ${prizeSum === 100 ? 'bg-[var(--quizare-success-soft)] text-[var(--quizare-success-strong)] dark:bg-[var(--quizare-success-strong)]/20 dark:text-[var(--quizare-success-text)]' : 'bg-red-50 text-red-600 dark:bg-red-950/30 dark:text-red-300'}`}>{prizeSum}% allocated</span></div>
-                  <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">{[{ rank: '1st place', value: firstPct, update: setFirstPct }, { rank: '2nd place', value: secondPct, update: setSecondPct }, { rank: '3rd place', value: thirdPct, update: setThirdPct }].map((prize) => <label key={prize.rank} className={labelClass}>{prize.rank}<div className="relative mt-2"><input type="number" min={0} max={100} value={prize.value} onChange={(event) => prize.update(Number(event.target.value))} className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-3 pr-8 text-lg font-semibold tabular-nums outline-none focus:border-[var(--quizare-accent-strong)] dark:border-white/10 dark:bg-[var(--quizare-surface-green-deep)]" /><span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-neutral-400">%</span></div></label>)}</div>
-                  <div className="mt-5 flex h-3 overflow-hidden rounded-full bg-neutral-100 dark:bg-white/10"><div className="bg-[var(--quizare-brand-ink)] dark:bg-[var(--quizare-accent-ink)]" style={{ width: `${Math.max(0, firstPct)}%` }} /><div className="bg-[var(--quizare-accent-strong)]" style={{ width: `${Math.max(0, secondPct)}%` }} /><div className="bg-[var(--quizare-warning-border)]" style={{ width: `${Math.max(0, thirdPct)}%` }} /></div>
-                  {prizeSum !== 100 && <p className="mt-3 text-xs text-red-600 dark:text-red-300">Adjust the percentages so the total is 100% before publishing.</p>}
-                </div>}
-                <StepFooter nextLabel="Assign people" disabled={challengeType === 'STANDARD' && prizeSum !== 100} />
+                ) : (
+                  <>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${challengeType === 'STANDARD' ? 'border-[var(--quizare-accent-strong)] bg-[var(--quizare-accent-ink)]/10' : 'border-neutral-200 dark:border-white/10'}`}><input type="radio" name="challengeType" checked={challengeType === 'STANDARD'} onChange={() => setChallengeType('STANDARD')} className="mt-1 accent-[var(--quizare-brand-ink)]" /><span><span className="block text-sm font-semibold">Standard challenge</span><span className="mt-1 block text-[11px] leading-relaxed text-neutral-500">Free entry with the existing top-three prize distribution.</span></span></label>
+                      <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${challengeType === 'REWARD' ? 'border-[var(--quizare-accent-strong)] bg-[var(--quizare-accent-ink)]/10' : 'border-neutral-200 dark:border-white/10'}`}><input type="radio" name="challengeType" checked={challengeType === 'REWARD'} onChange={() => setChallengeType('REWARD')} className="mt-1 accent-[var(--quizare-brand-ink)]" /><span><span className="block text-sm font-semibold">Reward Challenge</span><span className="mt-1 block text-[11px] leading-relaxed text-neutral-500">One verified perfect-score winner receives the entire reward.</span></span></label>
+                    </div>
+                    <div className="mt-5 grid gap-5 sm:grid-cols-2">
+                      <label className={labelClass}>Points per correct answer<input className={inputClass} type="number" min={1} max={100} value={pointsPerCorrect} onChange={(event) => setPointsPerCorrect(Number(event.target.value))} /><span className="mt-1 block text-[11px] font-normal text-neutral-400">No negative marking by default.</span></label>
+                      <div className="rounded-xl bg-[var(--quizare-canvas-warm)] p-4 dark:bg-white/[0.04]"><div className="flex items-center gap-2 text-xs font-semibold"><Wallet className="h-4 w-4 text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]" /> Entry model</div><p className="mt-2 text-sm font-semibold">Free to enter</p><p className="mt-1 text-[11px] leading-relaxed text-neutral-500">Reward Challenges do not charge participants an entry fee.</p></div>
+                    </div>
+                    {challengeType === 'REWARD' ? <div className="mt-6 rounded-2xl border border-neutral-200 p-5 dark:border-white/10">
+                      <div className="flex items-center gap-2 text-sm font-semibold"><Gift className="h-4 w-4 text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]" /> Creator-funded reward</div>
+                      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                        <label className={labelClass}>Reward amount (NGN)<input className={inputClass} type="number" min="1" step="0.01" inputMode="decimal" value={rewardAmountNaira} onChange={(event) => setRewardAmountNaira(event.target.value)} placeholder="e.g. 50000" /><span className="mt-1 block text-[11px] font-normal text-neutral-400">The full amount goes to one eligible winner. Enter naira; the platform stores kobo.</span></label>
+                        <label className={labelClass}>Challenge closes<input className={inputClass} type="datetime-local" min={Number.isFinite(startTimeMs) ? new Date(startTimeMs + 60_000).toISOString().slice(0, 16) : undefined} value={rewardEndDateInput} onChange={(event) => setRewardEndDateInput(event.target.value)} /><span className="mt-1 block text-[11px] font-normal text-neutral-400">Must be after the scheduled start time.</span></label>
+                      </div>
+                      <div className="mt-4 rounded-xl bg-[var(--quizare-canvas-warm)] p-4 dark:bg-white/[0.04]"><p className="text-xs font-semibold">Winner rule: First perfect score wins</p><p className="mt-1 text-[11px] leading-relaxed text-neutral-500">The server records accepted submission order. One participant receives 100% of the reward, subject to integrity review. If nobody qualifies before expiry, the reward is eligible for refund under the published terms.</p></div>
+                      <div className="mt-3 rounded-xl border border-[var(--quizare-warning-border)] bg-[var(--quizare-warning-surface)] p-3 text-[11px] leading-relaxed text-[var(--quizare-accent-deep)] dark:border-[var(--quizare-accent-ink)]/20 dark:bg-[var(--quizare-accent-ink)]/10 dark:text-[var(--quizare-accent-ink)]">Funding and payouts are not enabled yet. You can prepare and submit this challenge for review, but it cannot be activated or accept participants until verified funding is available.</div>
+                    </div> : <div className="mt-6 rounded-2xl border border-neutral-200 p-5 dark:border-white/10">
+                      <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-base font-semibold">Top-three distribution</h3><p className="mt-1 text-[11px] text-neutral-500">All percentages must total exactly 100%.</p></div><span className={`rounded-full px-3 py-1 text-[11px] font-bold ${prizeSum === 100 ? 'bg-[var(--quizare-success-soft)] text-[var(--quizare-success-strong)] dark:bg-[var(--quizare-success-strong)]/20 dark:text-[var(--quizare-success-text)]' : 'bg-red-50 text-red-600 dark:bg-red-950/30 dark:text-red-300'}`}>{prizeSum}% allocated</span></div>
+                      <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">{[{ rank: '1st place', value: firstPct, update: setFirstPct }, { rank: '2nd place', value: secondPct, update: setSecondPct }, { rank: '3rd place', value: thirdPct, update: setThirdPct }].map((prize) => <label key={prize.rank} className={labelClass}>{prize.rank}<div className="relative mt-2"><input type="number" min={0} max={100} value={prize.value} onChange={(event) => prize.update(Number(event.target.value))} className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-3 pr-8 text-lg font-semibold tabular-nums outline-none focus:border-[var(--quizare-accent-strong)] dark:border-white/10 dark:bg-[var(--quizare-surface-green-deep)]" /><span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-neutral-400">%</span></div></label>)}</div>
+                      <div className="mt-5 flex h-3 overflow-hidden rounded-full bg-neutral-100 dark:bg-white/10"><div className="bg-[var(--quizare-brand-ink)] dark:bg-[var(--quizare-accent-ink)]" style={{ width: `${Math.max(0, firstPct)}%` }} /><div className="bg-[var(--quizare-accent-strong)]" style={{ width: `${Math.max(0, secondPct)}%` }} /><div className="bg-[var(--quizare-warning-border)]" style={{ width: `${Math.max(0, thirdPct)}%` }} /></div>
+                      {prizeSum !== 100 && <p className="mt-3 text-xs text-red-600 dark:text-red-300">Adjust the percentages so the total is 100% before publishing.</p>}
+                    </div>}
+                  </>
+                )}
+                <StepFooter nextLabel={isInstantMode ? 'Review & publish' : 'Assign people'} disabled={!isInstantMode && challengeType === 'STANDARD' && prizeSum !== 100} />
               </>}
 
               {wizardStep === 5 && <>
@@ -1336,21 +1619,27 @@ export const CreatorWorkspace: React.FC = () => {
               </>}
  
               {wizardStep === 6 && <>
-                <StepHeading eyebrow="06 / Final review" title="Ready to bring your challenge to life?" description="Check the details below. You can go back to any step to make changes before saving or submitting." />
+                <StepHeading eyebrow="06 / Final review" title={isInstantMode ? 'Ready to publish immediately?' : 'Ready to bring your challenge to life?'} description={isInstantMode ? 'Confirm the schedule, question set, and zero-review publication settings below.' : 'Check the details below. You can go back to any step to make changes before saving or submitting.'} />
                 <div className={`mb-5 rounded-xl border p-4 ${finalReviewErrors.length ? 'border-red-200 bg-red-50 dark:border-red-900/50 dark:bg-red-950/20' : 'border-[var(--quizare-success-soft)] bg-[var(--quizare-success-surface)] dark:border-[var(--quizare-success-strong)]/30 dark:bg-[var(--quizare-success-strong)]/10'}`}>
                   <div className="flex items-center gap-2 text-xs font-semibold"><ShieldCheck className="h-4 w-4" /> {finalReviewErrors.length ? `${finalReviewErrors.length} checks need attention` : 'All required checks passed'}</div>
-                  <p className="mt-1 text-[11px] leading-relaxed text-neutral-600 dark:text-neutral-400">{finalReviewErrors.length ? 'Resolve each item before saving or submitting. Select an issue to return to the relevant section.' : 'Your challenge meets the current form requirements. Remember to verify all question sources before submission.'}</p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-neutral-600 dark:text-neutral-400">{finalReviewErrors.length ? 'Resolve each item before saving or submitting. Select an issue to return to the relevant section.' : isInstantMode ? 'This admin competition will publish immediately with zero moderator review and generate a shareable link.' : 'Your challenge meets the current form requirements. Remember to verify all question sources before submission.'}</p>
                   {finalReviewErrors.length > 0 && <ul className="mt-2 space-y-1">{finalReviewErrors.map((error, index) => <li key={index}><button type="button" onClick={() => focusValidationError(error)} className="text-left text-[11px] font-medium text-red-700 underline decoration-red-300 underline-offset-2 dark:text-red-300">{error} ↗</button></li>)}</ul>}
                 </div>
                 <div className="space-y-3">
                   <div className="rounded-2xl bg-[var(--quizare-canvas-warm)] p-5 dark:bg-white/[0.04]"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">{selectedCategory?.name || customCategoryName || 'Challenge'} · {difficulty.toLowerCase()}</p><h3 className="mt-2 font-display text-xl font-semibold">{title || 'Untitled challenge'}</h3><p className="mt-2 max-w-xl text-xs leading-relaxed text-neutral-500">{description || 'Add a description in Basics.'}</p></div><span className="rounded-full bg-white px-3 py-1.5 text-[11px] font-semibold dark:bg-white/10">{visibility === 'PUBLIC' ? 'Public' : 'Private'}</span></div></div>
-                  <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-xl border border-neutral-200 p-4 dark:border-white/10"><p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Challenge format</p><p className="mt-2 text-sm font-semibold">{questions.length} questions · {questionTimerSeconds}s timer</p><p className="mt-1 text-xs text-neutral-500">Starts {Number.isFinite(startTimeMs) ? new Date(startTimeMs).toLocaleString() : 'Date not set'}</p><p className="mt-1 text-xs text-neutral-500">Entry: {entryFeeMinor === 0 ? 'Free' : formatMinorCurrency(entryFeeMinor)}</p><p className="mt-1 text-xs text-neutral-500">Registration closes {Number.isFinite(deadlineMs) ? new Date(deadlineMs).toLocaleString() : '—'}</p></div><div className="rounded-xl border border-neutral-200 p-4 dark:border-white/10"><p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Prizes and oversight</p><p className="mt-2 text-sm font-semibold">{challengeType === 'REWARD' ? formatMinorCurrency(rewardAmountMinor, BRAND_CONFIG.defaultCurrency) + ' · one perfect-score winner' : `${firstPct}% / ${secondPct}% / ${thirdPct}% prize split`}</p><p className="mt-1 text-xs text-neutral-500">{pointsPerCorrect} points per correct answer</p>{challengeType === 'REWARD' && <p className="mt-1 text-xs text-neutral-500">Closes {Number.isFinite(rewardEndsAtMs) ? new Date(rewardEndsAtMs).toLocaleString() : '—'} · funding pending</p>}<p className="mt-1 text-xs text-neutral-500">Reviewer: {reviewer?.displayName || 'Not assigned'}</p></div></div>
+                  <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-xl border border-neutral-200 p-4 dark:border-white/10"><p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Challenge format</p><p className="mt-2 text-sm font-semibold">{questions.length} questions · {questionTimerSeconds}s timer</p><p className="mt-1 text-xs text-neutral-500">Starts {Number.isFinite(startTimeMs) ? new Date(startTimeMs).toLocaleString() : 'Date not set'}</p><p className="mt-1 text-xs text-neutral-500">Entry: {entryFeeMinor === 0 ? 'Free' : formatMinorCurrency(entryFeeMinor)}</p><p className="mt-1 text-xs text-neutral-500">{isInstantMode ? 'Window closes' : 'Registration closes'} {Number.isFinite(deadlineMs) ? new Date(deadlineMs).toLocaleString() : '—'}</p></div><div className="rounded-xl border border-neutral-200 p-4 dark:border-white/10"><p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">{isInstantMode ? 'Competition policy' : 'Prizes and oversight'}</p><p className="mt-2 text-sm font-semibold">{isInstantMode ? 'First 100% perfect completion wins' : challengeType === 'REWARD' ? formatMinorCurrency(rewardAmountMinor, BRAND_CONFIG.defaultCurrency) + ' · one perfect-score winner' : `${firstPct}% / ${secondPct}% / ${thirdPct}% prize split`}</p><p className="mt-1 text-xs text-neutral-500">{pointsPerCorrect} points per correct answer</p>{!isInstantMode && challengeType === 'REWARD' && <p className="mt-1 text-xs text-neutral-500">Closes {Number.isFinite(rewardEndsAtMs) ? new Date(rewardEndsAtMs).toLocaleString() : '—'} · funding pending</p>}<p className="mt-1 text-xs text-neutral-500">{isInstantMode ? 'Oversight: Zero moderator review (admin-acknowledged)' : `Reviewer: ${reviewer?.displayName || 'Not assigned'}`}</p></div></div>
                   <div className="rounded-xl border border-neutral-200 p-4 dark:border-white/10"><div className="flex items-center justify-between"><span className="text-xs font-semibold">Question set readiness</span><span className="text-xs font-semibold">{questions.length} questions</span></div><p className="mt-2 text-[11px] text-neutral-500">Every question will be checked for a prompt, distinct options, a correct answer, and a source. AI-generated source references still need human verification.</p><div className="mt-2">
                     <p className="text-[11px] text-neutral-500">{questions.filter((item) => item.timerSeconds !== undefined).length} custom timer overrides · all other questions use the {questionTimerSeconds}s challenge default.</p>
                     {questions.some((item) => item.timerSeconds !== undefined) && <div className="mt-2 flex flex-wrap gap-2">{questions.map((item, index) => item.timerSeconds !== undefined ? <button key={item.id} type="button" onClick={() => { setQuestionSearch(''); setExpandedQuestionIds(new Set([item.id])); setWizardStep(3); }} className="rounded-lg border border-[var(--quizare-warning-border)] bg-[var(--quizare-warning-surface)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--quizare-accent-deep)] transition hover:bg-[var(--quizare-accent-ink)]/20 dark:border-[var(--quizare-accent-ink)]/20 dark:bg-[var(--quizare-accent-ink)]/10 dark:text-[var(--quizare-accent-ink)]">Q{index + 1} · {item.timerSeconds}s</button> : null)}</div>}
                   </div></div>
                 </div>
-                <div className="mt-6 flex flex-col-reverse justify-between gap-3 border-t border-neutral-100 pt-5 dark:border-white/[0.07] sm:flex-row sm:items-center"><button type="button" onClick={previousStep} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-xs font-semibold text-neutral-500 hover:bg-neutral-100 dark:hover:bg-white/[0.05]"><ArrowLeft className="h-4 w-4" /> Back to reviewer</button><div className="flex flex-col gap-2 sm:flex-row"><button type="button" disabled={publishing} onClick={() => handlePublishQuiz(false)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-neutral-200 px-4 text-xs font-semibold transition hover:bg-neutral-50 dark:border-white/10 dark:hover:bg-white/[0.05]">Save draft</button><button type="button" disabled={publishing || finalReviewErrors.length > 0} onClick={() => handlePublishQuiz(true)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--quizare-brand-ink)] px-5 text-xs font-semibold text-white transition hover:bg-[var(--quizare-brand-hover)] dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]"><Send className="h-4 w-4" /> {publishing ? "Submitting…" : "Submit for review"}</button></div></div>
+                <div className="mt-6 flex flex-col-reverse justify-between gap-3 border-t border-neutral-100 pt-5 dark:border-white/[0.07] sm:flex-row sm:items-center">
+                  <button type="button" onClick={previousStep} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-xs font-semibold text-neutral-500 hover:bg-neutral-100 dark:hover:bg-white/[0.05]"><ArrowLeft className="h-4 w-4" /> {isInstantMode ? 'Back to rewards' : 'Back to reviewer'}</button>
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    {!isInstantMode && <button type="button" disabled={publishing} onClick={() => handlePublishQuiz(false)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-neutral-200 px-4 text-xs font-semibold transition hover:bg-neutral-50 dark:border-white/10 dark:hover:bg-white/[0.05]">Save draft</button>}
+                    <button type="button" data-testid={isInstantMode ? 'publish-instant-competition-btn' : 'submit-review-btn'} disabled={publishing || finalReviewErrors.length > 0} onClick={() => handlePublishQuiz(true)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--quizare-brand-ink)] px-5 text-xs font-semibold text-white transition hover:bg-[var(--quizare-brand-hover)] disabled:opacity-40 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]"><Send className="h-4 w-4" /> {publishing ? (isInstantMode ? 'Publishing…' : 'Submitting…') : (isInstantMode ? 'Publish immediately (Zero moderator review)' : 'Submit for review')}</button>
+                  </div>
+                </div>
               </>}
             </section>
           </div>

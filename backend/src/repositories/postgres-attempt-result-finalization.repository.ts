@@ -1,5 +1,14 @@
 import { calculateAttemptScore } from "../domain/attempt-scoring.js";
-import { considerRewardQualifier, type RewardClaim } from "../domain/reward-challenges.js";
+import {
+  evaluateFirstPerfectWinnerCandidate,
+  instantWinnerIdempotencyKey,
+  isAdminInstantCompetition,
+  resolveEffectiveInstantQuizStatus,
+  resolveInstantCompetitionClosingTimeMs,
+  toPublicInstantWinner,
+  type PublicInstantCompetitionWinner,
+} from "../domain/admin-instant-competition.js";
+import { considerRewardQualifier } from "../domain/reward-challenges.js";
 import type { SqlPool } from "./postgres-learning-progress.repository.js";
 import type {
   AttemptResultFinalizationRepository, FinalizeAttemptCommand, FinalizedAttemptResult,
@@ -11,9 +20,33 @@ type AttemptRow = {
   reward_accepted_ordinal: number | string | null; reward_accepted_at_ms: number | string | null; is_admin_preview: boolean;
   result_finalized_at_ms: number | string | null;
 };
-type QuizRow = { scoring_config: unknown; challenge_type: string | null; reward_challenge: unknown };
+type QuizRow = {
+  scoring_config: unknown;
+  challenge_type: string | null;
+  reward_challenge: unknown;
+  creator_id?: string | null;
+  status?: string | null;
+  start_time_ms?: number | string | null;
+  end_time_ms?: number | string | null;
+  duration_seconds?: number | string | null;
+  competition_mode?: string | null;
+  instant_competition?: unknown;
+};
 type AnswerRow = { question_id: string; selected_option_index: number | string; response_ms: number | string; timed_out: boolean };
 type KeyRow = { question_id: string; correct_option_index: number | string };
+type InstantWinnerRow = {
+  quiz_id: string;
+  attempt_id: string;
+  user_id: string;
+  user_name: string;
+  handle: string;
+  score: number | string;
+  correct_count: number | string;
+  total_questions: number | string;
+  total_response_ms: number | string;
+  accepted_at_ms: number | string;
+  confirmed_at_ms: number | string;
+};
 
 const reject = (message: string, code: string, status = 409) =>
   Object.assign(new Error(message), { code, status });
@@ -24,6 +57,22 @@ function objectValue(value: unknown): Record<string, unknown> {
     catch { return {}; }
   }
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+function rowToPublicInstantWinner(row: InstantWinnerRow | undefined): PublicInstantCompetitionWinner | null {
+  if (!row) return null;
+  return toPublicInstantWinner({
+    attemptId: row.attempt_id,
+    userId: row.user_id,
+    userName: row.user_name,
+    handle: row.handle,
+    score: Number(row.score),
+    correctCount: Number(row.correct_count),
+    totalQuestions: Number(row.total_questions),
+    totalResponseMs: Number(row.total_response_ms),
+    acceptedAtMs: Number(row.accepted_at_ms),
+    confirmedAtMs: Number(row.confirmed_at_ms),
+  });
 }
 
 export class PostgresAttemptResultFinalizationRepository implements AttemptResultFinalizationRepository {
@@ -42,6 +91,9 @@ export class PostgresAttemptResultFinalizationRepository implements AttemptResul
       );
       const attempt = attemptResult.rows[0];
       if (!attempt || attempt.user_id !== command.userId) throw reject("Competition attempt not found.", "ATTEMPT_NOT_FOUND", 404);
+      if (attempt.is_admin_preview) {
+        throw reject("Administrator preview attempts cannot be finalized into official competition results.", "ADMIN_PREVIEW_ISOLATED", 403);
+      }
       if (attempt.status !== "SUBMITTED") throw reject("Only submitted attempts can be finalized.", "ATTEMPT_NOT_SUBMITTED");
       const questionIds = Array.isArray(attempt.question_order) ? attempt.question_order : [];
       if (questionIds.length < 1 || new Set(questionIds).size !== questionIds.length) {
@@ -54,20 +106,38 @@ export class PostgresAttemptResultFinalizationRepository implements AttemptResul
       if (existing.rows[0]) {
         const row = existing.rows[0];
         const payload = objectValue(row.source_payload);
+        const existingWinner = await connection.query<InstantWinnerRow>(
+          `SELECT quiz_id,attempt_id,user_id,user_name,handle,score,correct_count,total_questions,total_response_ms,accepted_at_ms,confirmed_at_ms
+           FROM quiz_competition_winners WHERE quiz_id=$1`,
+          [attempt.quiz_id],
+        );
+        const winnerSummary = rowToPublicInstantWinner(existingWinner.rows[0]);
         const result: FinalizedAttemptResult = {
           attemptId: command.attemptId, quizId: attempt.quiz_id, userId: attempt.user_id,
           userName: command.userName, handle: command.handle,
           score: Number(row.score), correctCount: Number(row.correct_count),
           incorrectCount: Number(payload.incorrectCount ?? 0), unansweredCount: Number(payload.unansweredCount ?? 0),
           totalResponseMs: Number(row.total_response_ms), totalQuestions: Number(row.total_questions),
-          completedAtMs: Number(row.completed_at_ms), completionStatus: payload.completionStatus === "UNDER_REVIEW" ? "UNDER_REVIEW" : "PENDING_VERIFICATION", alreadyFinalized: true,
+          completedAtMs: Number(row.completed_at_ms),
+          completionStatus: payload.completionStatus === "UNDER_REVIEW" ? "UNDER_REVIEW" : "PENDING_VERIFICATION",
+          alreadyFinalized: true,
+          ...(winnerSummary
+            ? {
+                isInstantCompetitionWinner: winnerSummary.attemptId === command.attemptId,
+                instantCompetitionWinner: winnerSummary,
+              }
+            : {}),
         };
         await connection.query("COMMIT");
         return result;
       }
 
       const [quizResult, answersResult, keysResult] = await Promise.all([
-        connection.query<QuizRow>("SELECT scoring_config,challenge_type,reward_challenge FROM quizzes WHERE id=$1 FOR UPDATE", [attempt.quiz_id]),
+        connection.query<QuizRow>(
+          `SELECT scoring_config,challenge_type,reward_challenge,creator_id,status,start_time_ms,end_time_ms,duration_seconds,competition_mode,instant_competition
+           FROM quizzes WHERE id=$1 FOR UPDATE`,
+          [attempt.quiz_id],
+        ),
         connection.query<AnswerRow>(
           "SELECT question_id,selected_option_index,response_ms,timed_out FROM quiz_answers WHERE attempt_id=$1 AND quiz_id=$2",
           [command.attemptId, attempt.quiz_id],
@@ -127,6 +197,116 @@ export class PostgresAttemptResultFinalizationRepository implements AttemptResul
         );
       }
       await connection.query("INSERT INTO member_attempt_progress (user_id,quizzes_played,updated_at) VALUES ($1,1,now()) ON CONFLICT (user_id) DO UPDATE SET quizzes_played=member_attempt_progress.quizzes_played+1,updated_at=now()",[attempt.user_id]);
+
+      if (isAdminInstantCompetition({ competitionMode: quiz.competition_mode })) {
+        const instantConfig = objectValue(quiz.instant_competition);
+        const startTimeMs = Number(quiz.start_time_ms ?? 0);
+        const closingTimeMs = resolveInstantCompetitionClosingTimeMs({
+          startTimeMs,
+          endTimeMs: quiz.end_time_ms,
+          durationSeconds: quiz.duration_seconds,
+          instantCompetition: instantConfig,
+        });
+        const effectiveQuizStatus = resolveEffectiveInstantQuizStatus(
+          {
+            status: quiz.status,
+            startTimeMs,
+            endTimeMs: quiz.end_time_ms,
+            durationSeconds: quiz.duration_seconds,
+            instantCompetition: instantConfig,
+          },
+          completedAtMs,
+        );
+        const candidateEvaluation = evaluateFirstPerfectWinnerCandidate({
+          competitionMode: quiz.competition_mode,
+          isAdminPreview: attempt.is_admin_preview,
+          userId: attempt.user_id,
+          creatorId: String(quiz.creator_id ?? ""),
+          attemptStatus: attempt.status,
+          correctCount: scoring.correctCount,
+          incorrectCount: scoring.incorrectCount,
+          unansweredCount: scoring.unansweredCount,
+          totalQuestions: questionIds.length,
+          focusLossCount: Number(attempt.focus_loss_count),
+          acceptedAtMs: completedAtMs,
+          startTimeMs,
+          closingTimeMs,
+          quizStatus: effectiveQuizStatus,
+        });
+        if (candidateEvaluation.eligible) {
+          const idempotencyKey = instantWinnerIdempotencyKey(attempt.quiz_id, attempt.id);
+          const insertedWinner = await connection.query<InstantWinnerRow>(
+            `INSERT INTO quiz_competition_winners
+              (quiz_id,attempt_id,user_id,user_name,handle,score,correct_count,total_questions,
+               total_response_ms,accepted_at_ms,confirmed_at_ms,qualification_reason,idempotency_key)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'FIRST_PERFECT_COMPLETION',$12)
+             ON CONFLICT (quiz_id) DO NOTHING
+             RETURNING quiz_id,attempt_id,user_id,user_name,handle,score,correct_count,total_questions,total_response_ms,accepted_at_ms,confirmed_at_ms`,
+            [
+              attempt.quiz_id, attempt.id, attempt.user_id, result.userName, result.handle,
+              scoring.score, scoring.correctCount, questionIds.length, scoring.totalResponseMs,
+              completedAtMs, Math.max(command.finalizedAtMs, completedAtMs), idempotencyKey,
+            ],
+          );
+          if (insertedWinner.rows[0]) {
+            const publicWinner = rowToPublicInstantWinner(insertedWinner.rows[0]);
+            await connection.query(
+              `UPDATE quizzes
+               SET status='RESULTS_FINALIZED',
+                   completed_at_ms=COALESCE(completed_at_ms,$2),
+                   updated_at_ms=$2,
+                   instant_competition=jsonb_set(COALESCE(instant_competition,'{}'::jsonb),'{winner}',$3::jsonb,true),
+                   updated_at=now()
+               WHERE id=$1`,
+              [attempt.quiz_id, Math.max(command.finalizedAtMs, completedAtMs), JSON.stringify(publicWinner)],
+            );
+            await connection.query(
+              `UPDATE member_attempt_progress
+               SET quizzes_won=quizzes_won+1,updated_at=now()
+               WHERE user_id=$1`,
+              [attempt.user_id],
+            );
+            await connection.query(
+              `INSERT INTO instant_competition_audit_events
+                (id,quiz_id,attempt_id,user_id,actor_name,action,idempotency_key,summary,occurred_at_ms,payload)
+               VALUES ($1,$2,$3,$4,$5,'ADMIN_INSTANT_COMPETITION_WINNER_CONFIRMED',$6,$7,$8,$9::jsonb)
+               ON CONFLICT (idempotency_key) DO NOTHING`,
+              [
+                `audit_instant_winner_${attempt.quiz_id}`,
+                attempt.quiz_id,
+                attempt.id,
+                attempt.user_id,
+                result.userName,
+                idempotencyKey,
+                `${result.userName} achieved the first perfect completion and won this instant competition.`,
+                Math.max(command.finalizedAtMs, completedAtMs),
+                JSON.stringify({
+                  score: scoring.score,
+                  correctCount: scoring.correctCount,
+                  totalQuestions: questionIds.length,
+                  totalResponseMs: scoring.totalResponseMs,
+                }),
+              ],
+            );
+            result.isInstantCompetitionWinner = true;
+            result.instantCompetitionWinner = publicWinner;
+          } else {
+            const priorWinner = await connection.query<InstantWinnerRow>(
+              `SELECT quiz_id,attempt_id,user_id,user_name,handle,score,correct_count,total_questions,total_response_ms,accepted_at_ms,confirmed_at_ms
+               FROM quiz_competition_winners WHERE quiz_id=$1`,
+              [attempt.quiz_id],
+            );
+            result.isInstantCompetitionWinner = false;
+            result.instantCompetitionWinner = rowToPublicInstantWinner(priorWinner.rows[0]);
+          }
+        } else {
+          result.isInstantCompetitionWinner = false;
+          result.instantCompetitionWinner = toPublicInstantWinner(
+            objectValue(instantConfig.winner) as Partial<PublicInstantCompetitionWinner>,
+          );
+        }
+      }
+
       const rewardConfig = objectValue(quiz.reward_challenge);
       const acceptedOrdinal = Number(attempt.reward_accepted_ordinal ?? 0);
       const acceptedAtMs = Number(attempt.reward_accepted_at_ms ?? 0);

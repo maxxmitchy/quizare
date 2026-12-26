@@ -8,6 +8,11 @@ import { isRewardParticipationOpen } from "../domain/reward-challenges.js";
 import { canParticipantViewResult } from "../domain/result-visibility.js";
 import { calculateQuizDurationSeconds, resolveQuestionTimerSeconds } from "../domain/quiz-lifecycle.js";
 import { attemptCollectionName, hasAdminPreviewAccess, isAdminPreviewAttemptId } from "../domain/admin-preview.js";
+import {
+  isAdminInstantCompetition,
+  resolveInstantCompetitionClosingTimeMs,
+  toPublicInstantWinner,
+} from "../domain/admin-instant-competition.js";
 import { FirestoreAttemptAnswerRepository } from "../repositories/firestore-attempt-answer.repository.js";
 import { AttemptAnswerService } from "../services/attempt-answer.service.js";
 import { FirestoreAttemptStartRepository } from "../repositories/firestore-attempt-start.repository.js";
@@ -69,8 +74,48 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
 
     let quizSnapshot = initialQuizSnapshot;
     let quiz = quizSnapshot.data()!;
-    if (!isAdminPreview && quiz.challengeType === "REWARD" && quiz.creatorId === uid) {
-      return fail(res, 403, "REWARD_CREATOR_INELIGIBLE", "Challenge creators cannot participate in their own Reward Challenge.");
+    const isInstantCompetition = isAdminInstantCompetition(quiz);
+    const instantClosingTimeMs = isInstantCompetition ? resolveInstantCompetitionClosingTimeMs(quiz) : 0;
+    if (!isAdminPreview && (quiz.challengeType === "REWARD" || isInstantCompetition) && quiz.creatorId === uid) {
+      return fail(res, 403, "CREATOR_INELIGIBLE", "Competition hosts cannot participate as official contestants in their own competition.");
+    }
+    if (!isAdminPreview && isInstantCompetition) {
+      const nowMs = Date.now();
+      if (quiz.status === "CANCELLED" || quiz.instantCompetition?.cancelledAtMs) {
+        return fail(res, 409, "COMPETITION_CANCELLED", "This competition was cancelled by an administrator.");
+      }
+      if (toPublicInstantWinner(quiz.instantCompetition?.winner)) {
+        return fail(res, 409, "COMPETITION_ALREADY_WON", "A verified winner has already completed this competition with a perfect score.");
+      }
+      if (Number(quiz.startTimeMs) > nowMs) {
+        return fail(res, 409, "COMPETITION_NOT_LIVE", "This competition has not reached its scheduled start time yet.");
+      }
+      if (instantClosingTimeMs > 0 && nowMs >= instantClosingTimeMs) {
+        await adminDb.runTransaction(async (tx) => {
+          const current = await tx.get(quizRef);
+          if (!current.exists) return;
+          const currentQuiz = current.data()!;
+          if (currentQuiz.status === "CANCELLED" || currentQuiz.instantCompetition?.winner) return;
+          if (currentQuiz.status !== "RESULTS_FINALIZED") {
+            tx.update(quizRef, {
+              status: "RESULTS_FINALIZED",
+              completedAtMs: nowMs,
+              "instantCompetition.endedWithoutWinnerAtMs": nowMs,
+              updatedAt: FieldValue.serverTimestamp(),
+              updatedAtMs: nowMs,
+            });
+            tx.create(adminDb.collection("audit_logs").doc(), {
+              actorId: uid,
+              actorName: String(profileSnapshot.data()?.displayName ?? "QUIZARE member"),
+              action: "ADMIN_INSTANT_COMPETITION_ENDED_NO_WINNER",
+              targetId: quizId,
+              summary: "Admin instant competition window closed without a confirmed perfect-score winner.",
+              createdAt: FieldValue.serverTimestamp(),
+            });
+          }
+        });
+        return fail(res, 409, "COMPETITION_ENDED", "This competition window has closed with no verified perfect-score winner.");
+      }
     }
     if (!isAdminPreview && !isRewardParticipationOpen({
       challengeType: quiz.challengeType, challengeStatus: quiz.rewardChallenge?.status,
@@ -84,6 +129,7 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
         const current = await tx.get(quizRef);
         if (!current.exists) return;
         const currentQuiz = current.data()!;
+        if (isAdminInstantCompetition(currentQuiz) && (currentQuiz.status === "CANCELLED" || currentQuiz.instantCompetition?.winner)) return;
         if (!isRewardParticipationOpen({
           challengeType: currentQuiz.challengeType,
           challengeStatus: currentQuiz.rewardChallenge?.status,
@@ -104,7 +150,8 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
       quizSnapshot = await quizRef.get();
       quiz = quizSnapshot.data()!;
     }
-    const alreadyExpiredQuiz = quiz.status === "COMPLETED"
+    const alreadyExpiredQuiz = !isInstantCompetition
+      && quiz.status === "COMPLETED"
       && Number.isFinite(Number(quiz.endTimeMs))
       && Date.now() >= Number(quiz.endTimeMs);
     if (!isAdminPreview && ((quiz.status !== "LIVE" && !alreadyExpiredQuiz) || Number(quiz.startTimeMs) > Date.now())) {
@@ -136,8 +183,10 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
           return fail(res, 409, "QUESTION_SET_UNAVAILABLE", "The approved question set is incomplete. Contact the competition host.");
         }
         quizDurationSeconds = calculateQuizDurationSeconds(activeQuestionDocs.map((item) => item.data().timerSeconds), quiz.questionTimerSeconds);
-        const scheduledQuizEndsAtMs = Number(quiz.startTimeMs) + quizDurationSeconds * 1000;
-        if (Number(quiz.durationSeconds) !== quizDurationSeconds || Number(quiz.endTimeMs) !== scheduledQuizEndsAtMs) {
+        const scheduledQuizEndsAtMs = isInstantCompetition
+          ? resolveInstantCompetitionClosingTimeMs(quiz)
+          : Number(quiz.startTimeMs) + quizDurationSeconds * 1000;
+        if (!isAdminPreview && !isInstantCompetition && (Number(quiz.durationSeconds) !== quizDurationSeconds || Number(quiz.endTimeMs) !== scheduledQuizEndsAtMs)) {
           await quizRef.update({
             durationSeconds: quizDurationSeconds,
             endTimeMs: scheduledQuizEndsAtMs,
@@ -146,8 +195,11 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
           });
         }
         quizEndsAtMs = Number(data.quizEndsAtMs ?? (
-          isAdminPreview ? Number(data.startedAtMs ?? Date.now()) + quizDurationSeconds * 1000
-            : scheduledQuizEndsAtMs
+          isAdminPreview
+            ? Number(data.startedAtMs ?? Date.now()) + quizDurationSeconds * 1000
+            : isInstantCompetition
+              ? Math.min(Number(data.startedAtMs ?? Date.now()) + quizDurationSeconds * 1000, scheduledQuizEndsAtMs)
+              : scheduledQuizEndsAtMs
         ));
         if (!Number.isFinite(data.quizEndsAtMs) || !Number.isFinite(data.quizDurationSeconds)) {
           await attemptRef.update({ quizDurationSeconds, quizEndsAtMs, updatedAt: FieldValue.serverTimestamp() });
@@ -161,8 +213,14 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
           if (current.exists && current.data()?.status === "IN_PROGRESS") {
             tx.update(attemptRef, { status: "EXPIRED", expiredAtMs, updatedAt: FieldValue.serverTimestamp() });
           }
-          if (!isAdminPreview && currentQuiz.exists && currentQuiz.data()?.status === "LIVE") {
-            tx.update(quizRef, { status: "COMPLETED", completedAtMs: expiredAtMs, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: expiredAtMs });
+          const currentQuizData = currentQuiz.data();
+          const shouldCloseQuiz = !isAdminPreview && currentQuiz.exists && currentQuizData?.status === "LIVE" && (
+            !isAdminInstantCompetition(currentQuizData) || expiredAtMs >= resolveInstantCompetitionClosingTimeMs(currentQuizData)
+          );
+          if (shouldCloseQuiz) {
+            tx.update(quizRef, isAdminInstantCompetition(currentQuizData)
+              ? { status: "RESULTS_FINALIZED", completedAtMs: expiredAtMs, "instantCompetition.endedWithoutWinnerAtMs": expiredAtMs, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: expiredAtMs }
+              : { status: "COMPLETED", completedAtMs: expiredAtMs, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: expiredAtMs });
           }
         });
         return res.json({
@@ -189,8 +247,10 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
       return fail(res, 409, "QUESTION_SET_UNAVAILABLE", "The approved question set is incomplete. Contact the competition host.");
     }
     const quizDurationSeconds = calculateQuizDurationSeconds(activeQuestionDocs.map((item) => item.data().timerSeconds), quiz.questionTimerSeconds);
-    const scheduledQuizEndsAtMs = Number(quiz.startTimeMs) + quizDurationSeconds * 1000;
-    if (Number(quiz.durationSeconds) !== quizDurationSeconds || Number(quiz.endTimeMs) !== scheduledQuizEndsAtMs) {
+    const scheduledQuizEndsAtMs = isInstantCompetition
+      ? resolveInstantCompetitionClosingTimeMs(quiz)
+      : Number(quiz.startTimeMs) + quizDurationSeconds * 1000;
+    if (!isAdminPreview && !isInstantCompetition && (Number(quiz.durationSeconds) !== quizDurationSeconds || Number(quiz.endTimeMs) !== scheduledQuizEndsAtMs)) {
       await quizRef.update({
         durationSeconds: quizDurationSeconds,
         endTimeMs: scheduledQuizEndsAtMs,
@@ -200,9 +260,15 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
     }
 
     const now = Date.now();
-    const quizEndsAtMs = isAdminPreview ? now + quizDurationSeconds * 1000 : scheduledQuizEndsAtMs;
+    const quizEndsAtMs = isAdminPreview
+      ? now + quizDurationSeconds * 1000
+      : isInstantCompetition
+        ? Math.min(now + quizDurationSeconds * 1000, scheduledQuizEndsAtMs)
+        : scheduledQuizEndsAtMs;
     if (!isAdminPreview && now >= quizEndsAtMs) {
-      await quizRef.update({ status: "COMPLETED", completedAtMs: now, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: now });
+      await quizRef.update(isInstantCompetition
+        ? { status: "RESULTS_FINALIZED", completedAtMs: now, "instantCompetition.endedWithoutWinnerAtMs": now, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: now }
+        : { status: "COMPLETED", completedAtMs: now, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: now });
       return res.json({ attemptId, status: "EXPIRED", currentQuestionIndex: 0, questionCount: questions.length, isAdminPreview: false, quizDurationSeconds, quizEndsAtMs, serverNowMs: now });
     }
     const questionOrder = shuffled(questions);
@@ -238,7 +304,11 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
 attemptsRouter.get("/:attemptId/question", async (req, res, next) => {
   try {
     const uid = req.firebaseUser!.uid;
-    const attemptRef = attemptRefFor(String(req.params.attemptId ?? ""));
+    const attemptId = String(req.params.attemptId ?? "");
+    if (isAdminPreviewAttemptId(attemptId) && !hasAdminPreviewAccess(req.firebaseUser)) {
+      return fail(res, 403, "ADMIN_REQUIRED", "Administrator privileges are required for preview sessions.");
+    }
+    const attemptRef = attemptRefFor(attemptId);
     const attemptSnapshot = await attemptRef.get();
     if (!attemptSnapshot.exists || attemptSnapshot.data()?.userId !== uid) return fail(res, 404, "ATTEMPT_NOT_FOUND", "Competition attempt not found.");
     const attempt = attemptSnapshot.data()!;
@@ -253,8 +323,14 @@ attemptsRouter.get("/:attemptId/question", async (req, res, next) => {
           && Number(current.data()?.quizEndsAtMs) <= now) {
           tx.update(attemptRef, { status: "EXPIRED", expiredAtMs: now, updatedAt: FieldValue.serverTimestamp() });
         }
-        if (attempt.isAdminPreview !== true && currentQuiz.exists && currentQuiz.data()?.status === "LIVE") {
-          tx.update(quizRef, { status: "COMPLETED", completedAtMs: now, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: now });
+        const currentQuizData = currentQuiz.data();
+        const shouldCloseQuiz = attempt.isAdminPreview !== true && currentQuiz.exists && currentQuizData?.status === "LIVE" && (
+          !isAdminInstantCompetition(currentQuizData) || now >= resolveInstantCompetitionClosingTimeMs(currentQuizData)
+        );
+        if (shouldCloseQuiz) {
+          tx.update(quizRef, isAdminInstantCompetition(currentQuizData)
+            ? { status: "RESULTS_FINALIZED", completedAtMs: now, "instantCompetition.endedWithoutWinnerAtMs": now, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: now }
+            : { status: "COMPLETED", completedAtMs: now, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: now });
         }
       });
       return res.json({ complete: true, status: "EXPIRED", quizEndsAtMs, serverNowMs: now });
@@ -265,12 +341,21 @@ attemptsRouter.get("/:attemptId/question", async (req, res, next) => {
     if (!questionId) return fail(res, 409, "QUESTION_SEQUENCE_INVALID", "The competition question sequence is unavailable.");
 
     const quizSnapshot = await quizRef.get();
-    if (!quizSnapshot.exists || (!attempt.isAdminPreview && quizSnapshot.data()?.status !== "LIVE")) return fail(res, 409, "COMPETITION_NOT_LIVE", "This competition is no longer live.");
+    const liveQuizData = quizSnapshot.data();
+    if (!attempt.isAdminPreview && liveQuizData && isAdminInstantCompetition(liveQuizData)) {
+      if (liveQuizData.status === "CANCELLED" || liveQuizData.instantCompetition?.cancelledAtMs) {
+        return fail(res, 409, "COMPETITION_CANCELLED", "This competition was cancelled by an administrator.");
+      }
+      if (toPublicInstantWinner(liveQuizData.instantCompetition?.winner) || liveQuizData.status === "RESULTS_FINALIZED") {
+        return fail(res, 409, "COMPETITION_ALREADY_WON", "A verified first-perfect-score winner has already claimed this competition.");
+      }
+    }
+    if (!quizSnapshot.exists || (!attempt.isAdminPreview && liveQuizData?.status !== "LIVE")) return fail(res, 409, "COMPETITION_NOT_LIVE", "This competition is no longer live.");
     if (!attempt.isAdminPreview && !isRewardParticipationOpen({
-      challengeType: quizSnapshot.data()?.challengeType,
-      challengeStatus: quizSnapshot.data()?.rewardChallenge?.status,
-      fundingStatus: quizSnapshot.data()?.rewardChallenge?.fundingStatus,
-      endsAtMs: quizSnapshot.data()?.rewardChallenge?.endsAtMs,
+      challengeType: liveQuizData?.challengeType,
+      challengeStatus: liveQuizData?.rewardChallenge?.status,
+      fundingStatus: liveQuizData?.rewardChallenge?.fundingStatus,
+      endsAtMs: liveQuizData?.rewardChallenge?.endsAtMs,
       nowMs: Date.now(),
     })) return fail(res, 409, "REWARD_CHALLENGE_CLOSED", "This Reward Challenge has closed and no longer accepts questions.");
     const questionRef = quizRef.collection("questions").doc(questionId);
@@ -292,8 +377,13 @@ attemptsRouter.get("/:attemptId/question", async (req, res, next) => {
     });
     if (startedAtMs === null) {
       const expiredAtMs = Date.now();
-      if (attempt.isAdminPreview !== true && quizSnapshot.data()?.status === "LIVE") {
-        await quizRef.update({ status: "COMPLETED", completedAtMs: expiredAtMs, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: expiredAtMs });
+      const shouldCloseQuiz = attempt.isAdminPreview !== true && liveQuizData?.status === "LIVE" && (
+        !isAdminInstantCompetition(liveQuizData) || expiredAtMs >= resolveInstantCompetitionClosingTimeMs(liveQuizData)
+      );
+      if (shouldCloseQuiz) {
+        await quizRef.update(isAdminInstantCompetition(liveQuizData)
+          ? { status: "RESULTS_FINALIZED", completedAtMs: expiredAtMs, "instantCompetition.endedWithoutWinnerAtMs": expiredAtMs, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: expiredAtMs }
+          : { status: "COMPLETED", completedAtMs: expiredAtMs, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: expiredAtMs });
       }
       return res.json({ complete: true, status: "EXPIRED", quizEndsAtMs, serverNowMs: expiredAtMs });
     }
@@ -326,7 +416,12 @@ attemptsRouter.get("/:attemptId/question", async (req, res, next) => {
 attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
   try {
     const uid = req.firebaseUser!.uid;
-    const attemptRef = attemptRefFor(String(req.params.attemptId ?? ""));
+    const attemptId = String(req.params.attemptId ?? "");
+    const isPreviewAttempt = isAdminPreviewAttemptId(attemptId);
+    if (isPreviewAttempt && !hasAdminPreviewAccess(req.firebaseUser)) {
+      return fail(res, 403, "ADMIN_REQUIRED", "Administrator privileges are required for preview sessions.");
+    }
+    const attemptRef = attemptRefFor(attemptId);
     const selectedOptionIndex = req.body?.selectedOptionIndex;
     const expectedQuestionId = typeof req.body?.questionId === "string" ? req.body.questionId : "";
     const expectedQuestionIndex = req.body?.questionIndex;
@@ -348,10 +443,24 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
     if ("expired" in result && result.expired) {
       return fail(res, 409, "QUIZ_TIME_EXPIRED", "The scheduled competition time limit has ended. This attempt is closed.");
     }
-    if (!result.complete) return res.json({ ...result, message: "Answer recorded." });
+    if (!result.complete) return res.json({ ...result, ...(isPreviewAttempt ? { isAdminPreview: true } : {}), message: "Answer recorded." });
 
-    await finalizeAttemptResult(adminDb, attemptRef, uid, req.firebaseUser?.name ?? "QUIZARE member");
-    return res.json({ ...result, message: "Your answers have been submitted for result verification." });
+    if (isPreviewAttempt) {
+      return res.json({
+        ...result,
+        isAdminPreview: true,
+        message: "Administrator preview complete. No official attempt, score, result, or audit record was written.",
+      });
+    }
+
+    const outcome = await finalizeAttemptResult(adminDb, attemptRef, uid, req.firebaseUser?.name ?? "QUIZARE member");
+    return res.json({
+      ...result,
+      ...(outcome?.isInstantCompetitionWinner ? { isInstantCompetitionWinner: true } : {}),
+      message: outcome?.isInstantCompetitionWinner
+        ? "Congratulations! Your 100% perfect submission is confirmed as the first-perfect-score winner."
+        : "Your answers have been submitted for result verification.",
+    });
   } catch (error) {
     next(error);
   }
@@ -382,7 +491,14 @@ attemptsRouter.post("/:attemptId/finalize", async (req, res, next) => {
 attemptsRouter.post("/:attemptId/focus-loss", async (req, res, next) => {
   try {
     const uid = req.firebaseUser!.uid;
-    const attemptRef = attemptRefFor(String(req.params.attemptId ?? ""));
+    const attemptId = String(req.params.attemptId ?? "");
+    if (isAdminPreviewAttemptId(attemptId)) {
+      if (!hasAdminPreviewAccess(req.firebaseUser)) {
+        return fail(res, 403, "ADMIN_REQUIRED", "Administrator privileges are required for preview sessions.");
+      }
+      return res.status(204).end();
+    }
+    const attemptRef = attemptRefFor(attemptId);
     await adminDb.runTransaction(async (tx) => {
       const snapshot = await tx.get(attemptRef);
       if (!snapshot.exists || snapshot.data()?.userId !== uid) {

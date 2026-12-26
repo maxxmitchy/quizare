@@ -61,7 +61,37 @@ export type QuizStatus =
   | 'LIVE'
   | 'COMPLETED'
   | 'RESULTS_FINALIZED'
-  | 'SUSPENDED';
+  | 'SUSPENDED'
+  | 'CANCELLED';
+
+export type CompetitionMode = 'STANDARD' | 'ADMIN_INSTANT_COMPETITION';
+export type ReviewMode = 'MODERATOR_REVIEW' | 'ADMIN_ZERO_REVIEW';
+export type WinnerPolicy = 'LEADERBOARD' | 'FIRST_PERFECT_COMPLETION';
+
+export interface InstantCompetitionWinner {
+  attemptId: string;
+  userName: string;
+  handle: string;
+  score: number;
+  correctCount: number;
+  totalQuestions: number;
+  totalResponseMs: number;
+  acceptedAtMs: number;
+  confirmedAtMs: number;
+  qualificationReason: 'FIRST_PERFECT_COMPLETION';
+}
+
+export interface InstantCompetitionConfig {
+  closingTimeMs: number;
+  zeroModeratorReviewAcknowledged: boolean;
+  publishedAtMs: number;
+  publishedBy: string;
+  endedWithoutWinnerAtMs?: number | null;
+  cancelledAtMs?: number | null;
+  cancelledBy?: string | null;
+  cancelReason?: string | null;
+  winner?: InstantCompetitionWinner | null;
+}
 
 export type PaymentProvider = 'SANDBOX' | 'PAYSTACK' | 'FLUTTERWAVE';
 
@@ -152,8 +182,10 @@ export interface QuestionFlag {
   resolved: boolean;
 }
 
-export type QuizCreationInput = Omit<Quiz, 'id' | 'registeredCount' | 'reviewerApproved' | 'moderatorApproved' | 'moderatorId' | 'moderatorName' | 'moderationNote' | 'questionFlags' | 'createdAtMs' | 'updatedAtMs' | 'rewardChallenge'> & {
+export type QuizCreationInput = Omit<Quiz, 'id' | 'registeredCount' | 'reviewerApproved' | 'moderatorApproved' | 'moderatorId' | 'moderatorName' | 'moderationNote' | 'questionFlags' | 'createdAtMs' | 'updatedAtMs' | 'rewardChallenge' | 'instantCompetition'> & {
   rewardChallenge?: Pick<RewardChallengeSummary, 'amountMinor' | 'currency' | 'winnerRule' | 'endsAtMs'> | null;
+  closingTimeMs?: number;
+  zeroModeratorReviewAcknowledged?: boolean;
 };
 
 export interface QuizSponsor {
@@ -170,6 +202,10 @@ export interface Quiz {
   id: string;
   /** Missing on legacy documents; consumers must interpret it as STANDARD. */
   challengeType?: ChallengeType;
+  competitionMode?: CompetitionMode;
+  reviewMode?: ReviewMode;
+  winnerPolicy?: WinnerPolicy;
+  instantCompetition?: InstantCompetitionConfig | null;
   rewardChallenge?: RewardChallengeSummary | null;
   title: string;
   description: string;
@@ -226,7 +262,7 @@ export type RegisteredQuizSummary = Pick<Quiz,
   | "startTimeMs" | "registrationDeadlineMs" | "questionTimerSeconds" | "entryFeeMinor"
   | "currency" | "questionCount" | "registeredCount" | "createdAtMs" | "updatedAtMs"
   | "learningCourseIds" | "learningLessonIds" | "learningTopicIds"
-> & Pick<Quiz, "coverImage" | "challengeType" | "durationSeconds" | "endTimeMs" | "moderatorId" | "moderatorName">;
+> & Pick<Quiz, "coverImage" | "challengeType" | "competitionMode" | "reviewMode" | "winnerPolicy" | "instantCompetition" | "durationSeconds" | "endTimeMs" | "moderatorId" | "moderatorName">;
 
 export interface QuizRegistration {
   id: string;

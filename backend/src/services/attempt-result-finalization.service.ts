@@ -2,26 +2,44 @@ import { createHash } from "node:crypto";
 import { FieldValue, type DocumentReference, type Firestore } from "firebase-admin/firestore";
 import { calculateAttemptScore } from "../domain/attempt-scoring.js";
 import { considerRewardQualifier, type RewardClaim } from "../domain/reward-challenges.js";
+import {
+  evaluateFirstPerfectWinnerCandidate,
+  instantWinnerIdempotencyKey,
+  isAdminInstantCompetition,
+  resolveInstantCompetitionClosingTimeMs,
+  toPublicInstantWinner,
+} from "../domain/admin-instant-competition.js";
 import { readInBatches } from "../domain/firestore-queries.js";
 
 const answerDocumentId = (attemptId: string, questionId: string) =>
   `answer_${createHash("sha256").update(`${attemptId}:${questionId}`).digest("hex").slice(0, 48)}`;
+
+export interface FinalizeAttemptOutcome {
+  isInstantCompetitionWinner?: boolean;
+}
 
 export async function finalizeAttemptResult(
   db: Firestore,
   attemptRef: DocumentReference,
   uid: string,
   fallbackName: string,
-): Promise<void> {
+): Promise<FinalizeAttemptOutcome> {
+    if (attemptRef.parent.id === "quiz_preview_attempts") return {};
     const latestAttempt = await attemptRef.get();
     if (!latestAttempt.exists || latestAttempt.data()?.userId !== uid || latestAttempt.data()?.status !== "SUBMITTED") {
       throw Object.assign(new Error("The submitted attempt could not be confirmed."), { status: 409, code: "ATTEMPT_NOT_SUBMITTED" });
     }
     const attempt = latestAttempt.data()!;
+    if (attempt.isAdminPreview === true) return {};
     const resultRef = db.collection("quiz_results").doc(attemptRef.id);
     const existingResultSnapshot = await resultRef.get();
-    if (existingResultSnapshot.exists) return;
-    const quizRef = db.collection("quizzes").doc(String(attempt.quizId));
+    if (existingResultSnapshot.exists) {
+      return {
+        isInstantCompetitionWinner: existingResultSnapshot.data()?.isInstantCompetitionWinner === true,
+      };
+    }
+    const quizId = String(attempt.quizId);
+    const quizRef = db.collection("quizzes").doc(quizId);
     const [quizSnapshot, profileSnapshot] = await Promise.all([
       quizRef.get(),
       db.collection("users").doc(uid).get(),
@@ -63,7 +81,7 @@ export async function finalizeAttemptResult(
       },
     );
     const completedAtMs = Number(attempt.completedAtMs ?? Date.now());
-    const resultRecord = {
+    const baseResultRecord = {
       attemptId: attemptRef.id,
       quizId: attempt.quizId,
       userId: uid,
@@ -77,52 +95,164 @@ export async function finalizeAttemptResult(
       focusLossCount: Number(attempt.focusLossCount ?? 0),
     };
     const memberRef = db.collection("users").doc(uid);
-    const rewardQuizRef = db.collection("quizzes").doc(String(attempt.quizId));
-    const rewardClaimRef = db.collection("reward_challenge_claims").doc(String(attempt.quizId));
+    const rewardQuizRef = db.collection("quizzes").doc(quizId);
+    const rewardClaimRef = db.collection("reward_challenge_claims").doc(quizId);
     const rewardCandidateRef = rewardClaimRef.collection("candidates").doc(attemptRef.id);
-    await db.runTransaction(async (tx) => {
-      const [current, existingResult, member, rewardQuiz, existingClaim, existingCandidate] = await Promise.all([
+    const instantWinnerRef = db.collection("quiz_competition_winners").doc(quizId);
+    const leaderboardRef = db.collection("leaderboards").doc(quizId);
+
+    const isInstantCompetitionWinner = await db.runTransaction(async (tx) => {
+      const [current, existingResult, member, rewardQuiz, existingClaim, existingCandidate, existingInstantWinner, existingLeaderboard] = await Promise.all([
         tx.get(attemptRef), tx.get(resultRef), tx.get(memberRef), tx.get(rewardQuizRef),
-        tx.get(rewardClaimRef), tx.get(rewardCandidateRef),
+        tx.get(rewardClaimRef), tx.get(rewardCandidateRef), tx.get(instantWinnerRef), tx.get(leaderboardRef),
       ]);
-      if (!current.exists || current.data()?.userId !== uid) return;
-      if (existingResult.exists) return;
+      if (!current.exists || current.data()?.userId !== uid) return false;
+      if (existingResult.exists) {
+        return existingResult.data()?.isInstantCompetitionWinner === true;
+      }
+
+      const currentQuizData = rewardQuiz.data();
+      const isInstant = rewardQuiz.exists && isAdminInstantCompetition(currentQuizData);
+      const nowMs = Date.now();
+      let wonInstantCompetition = false;
+      let resultRecord: Record<string, unknown> = { ...baseResultRecord };
+
+      if (isInstant) {
+        const instantEvaluation = evaluateFirstPerfectWinnerCandidate({
+          competitionMode: currentQuizData?.competitionMode,
+          isAdminPreview: current.data()?.isAdminPreview === true,
+          userId: uid,
+          creatorId: String(currentQuizData?.creatorId ?? ""),
+          attemptStatus: String(current.data()?.status ?? ""),
+          correctCount: baseResultRecord.correctCount,
+          incorrectCount: baseResultRecord.incorrectCount,
+          unansweredCount: baseResultRecord.unansweredCount,
+          totalQuestions: baseResultRecord.totalQuestions,
+          focusLossCount: baseResultRecord.focusLossCount,
+          acceptedAtMs: completedAtMs,
+          startTimeMs: Number(currentQuizData?.startTimeMs ?? 0),
+          closingTimeMs: resolveInstantCompetitionClosingTimeMs(currentQuizData ?? {}),
+          quizStatus: String(currentQuizData?.status ?? ""),
+        });
+
+        const hasExistingWinner = existingInstantWinner.exists || Boolean(currentQuizData?.instantCompetition?.winner);
+        if (instantEvaluation.eligible && !hasExistingWinner) {
+          wonInstantCompetition = true;
+          const idempotencyKey = instantWinnerIdempotencyKey(quizId, attemptRef.id);
+          const winnerDoc = {
+            quizId,
+            attemptId: attemptRef.id,
+            userId: uid,
+            userName: baseResultRecord.userName,
+            handle: baseResultRecord.handle,
+            score: baseResultRecord.score,
+            correctCount: baseResultRecord.correctCount,
+            totalQuestions: baseResultRecord.totalQuestions,
+            totalResponseMs: baseResultRecord.totalResponseMs,
+            acceptedAtMs: completedAtMs,
+            confirmedAtMs: nowMs,
+            qualificationReason: "FIRST_PERFECT_COMPLETION" as const,
+            integrityState: "VERIFIED" as const,
+            idempotencyKey,
+            createdAt: FieldValue.serverTimestamp(),
+          };
+          // Strict create guarantees atomic single-winner finality under concurrent submissions.
+          tx.create(instantWinnerRef, winnerDoc);
+          const publicWinner = toPublicInstantWinner(winnerDoc);
+          resultRecord = {
+            ...baseResultRecord,
+            finalized: true,
+            completionStatus: "VERIFIED",
+            isInstantCompetitionWinner: true,
+          };
+          tx.update(rewardQuizRef, {
+            status: "RESULTS_FINALIZED",
+            completedAtMs: nowMs,
+            "instantCompetition.winner": publicWinner,
+            updatedAt: FieldValue.serverTimestamp(),
+            updatedAtMs: nowMs,
+          });
+          tx.set(leaderboardRef, {
+            quizId,
+            status: "FINALIZED",
+            participantCount: existingLeaderboard.exists ? FieldValue.increment(1) : 1,
+            prizePoolMinor: 0,
+            currency: String(currentQuizData?.currency ?? "NGN"),
+            winnerAttemptId: attemptRef.id,
+            finalizedAt: FieldValue.serverTimestamp(),
+            updatedAt: FieldValue.serverTimestamp(),
+          }, { merge: true });
+          tx.set(leaderboardRef.collection("entries").doc(attemptRef.id), {
+            attemptId: attemptRef.id,
+            userId: uid,
+            userName: baseResultRecord.userName,
+            handle: baseResultRecord.handle,
+            rank: 1,
+            score: baseResultRecord.score,
+            correctCount: baseResultRecord.correctCount,
+            totalQuestions: baseResultRecord.totalQuestions,
+            totalResponseMs: baseResultRecord.totalResponseMs,
+            completedAtMs,
+            completionStatus: "VERIFIED",
+            prizeAllocationMinor: 0,
+          });
+          tx.create(db.collection("audit_logs").doc(), {
+            actorId: uid,
+            actorName: baseResultRecord.userName,
+            action: "ADMIN_INSTANT_COMPETITION_WINNER_CONFIRMED",
+            targetId: quizId,
+            attemptId: attemptRef.id,
+            idempotencyKey,
+            summary: `${baseResultRecord.userName} achieved the first 100% perfect completion (${baseResultRecord.correctCount}/${baseResultRecord.totalQuestions}) and won the instant competition.`,
+            createdAt: FieldValue.serverTimestamp(),
+          });
+        } else {
+          resultRecord = {
+            ...baseResultRecord,
+            finalized: true,
+            completionStatus: baseResultRecord.focusLossCount >= 3 ? "UNDER_REVIEW" : "VERIFIED",
+            isInstantCompetitionWinner: false,
+          };
+        }
+      }
+
       tx.set(resultRef, resultRecord, { merge: true });
       tx.update(attemptRef, {
         result: resultRecord,
-        score: resultRecord.score,
-        correctCount: resultRecord.correctCount,
-        resultFinalizedAtMs: Date.now(),
+        score: baseResultRecord.score,
+        correctCount: baseResultRecord.correctCount,
+        resultFinalizedAtMs: nowMs,
         updatedAt: FieldValue.serverTimestamp(),
       });
 
       const resultWasAlreadyFinalized = current.data()?.resultFinalizedAtMs != null;
-      const currentReward = rewardQuiz.data()?.rewardChallenge;
+      const currentReward = currentQuizData?.rewardChallenge;
       const acceptedOrdinal = Number(current.data()?.rewardAcceptedOrdinal ?? 0);
       const acceptedAtMs = Number(current.data()?.rewardAcceptedAtMs ?? 0);
-      const isRewardAttempt = rewardQuiz.data()?.challengeType === "REWARD"
+      const isRewardAttempt = !isInstant
+        && currentQuizData?.challengeType === "REWARD"
         && acceptedOrdinal > 0
         && acceptedAtMs > 0;
       const isRewardQualifier = isRewardAttempt
-        && resultRecord.correctCount === resultRecord.totalQuestions
-        && resultRecord.incorrectCount === 0
-        && resultRecord.unansweredCount === 0;
+        && baseResultRecord.correctCount === baseResultRecord.totalQuestions
+        && baseResultRecord.incorrectCount === 0
+        && baseResultRecord.unansweredCount === 0;
       let rewardChallengeNeedsReviewStatus = false;
       if (!resultWasAlreadyFinalized && isRewardQualifier && !existingCandidate.exists && rewardQuiz.exists
         && currentReward?.fundingStatus === "VERIFIED") {
         const qualifier = {
           attemptId: attemptRef.id,
-          quizId: String(attempt.quizId),
+          quizId,
           userId: uid,
-          correctCount: resultRecord.correctCount,
-          incorrectCount: resultRecord.incorrectCount,
-          unansweredCount: resultRecord.unansweredCount,
-          totalQuestions: resultRecord.totalQuestions,
+          correctCount: baseResultRecord.correctCount,
+          incorrectCount: baseResultRecord.incorrectCount,
+          unansweredCount: baseResultRecord.unansweredCount,
+          totalQuestions: baseResultRecord.totalQuestions,
           acceptedOrdinal,
           acceptedAtMs,
         };
         const emptyClaim: RewardClaim = {
-          quizId: String(attempt.quizId),
+          quizId,
           amountMinor: Number(currentReward.amountMinor),
           currency: String(currentReward.currency ?? "NGN"),
           status: "OPEN",
@@ -140,9 +270,9 @@ export async function finalizeAttemptResult(
         const nextClaim = considerRewardQualifier(priorClaim, qualifier, acceptedAtMs);
         tx.create(rewardCandidateRef, {
           ...qualifier,
-          userName: resultRecord.userName,
-          score: resultRecord.score,
-          completionStatus: resultRecord.completionStatus,
+          userName: baseResultRecord.userName,
+          score: baseResultRecord.score,
+          completionStatus: baseResultRecord.completionStatus,
           createdAt: FieldValue.serverTimestamp(),
         });
         if (!existingClaim.exists && nextClaim) {
@@ -172,30 +302,33 @@ export async function finalizeAttemptResult(
       if (!resultWasAlreadyFinalized && member.exists) {
         tx.update(memberRef, {
           quizzesPlayed: FieldValue.increment(1),
+          ...(wonInstantCompetition ? { quizzesWon: FieldValue.increment(1) } : {}),
           updatedAt: FieldValue.serverTimestamp(),
         });
         tx.create(db.collection("audit_logs").doc(), {
           actorId: uid,
-          actorName: resultRecord.userName,
+          actorName: baseResultRecord.userName,
           action: "ATTEMPT_SUBMITTED",
-          targetId: String(attempt.quizId),
-          summary: `${resultRecord.userName} submitted a competition attempt for result verification.`,
+          targetId: quizId,
+          summary: `${baseResultRecord.userName} submitted a competition attempt for result verification.`,
           createdAt: FieldValue.serverTimestamp(),
         });
-        if (resultRecord.focusLossCount >= 3) {
+        if (baseResultRecord.focusLossCount >= 3) {
           tx.create(db.collection("fairplay_cases").doc(`fp_${attemptRef.id}`), {
             id: `fp_${attemptRef.id}`,
             attemptId: attemptRef.id,
             quizId: attempt.quizId,
             userId: uid,
-            userName: resultRecord.userName,
-            riskScore: Math.min(30, resultRecord.focusLossCount * 7),
-            signals: [`Repeated focus-loss events recorded (${resultRecord.focusLossCount}) during the timed competition.`],
+            userName: baseResultRecord.userName,
+            riskScore: Math.min(30, baseResultRecord.focusLossCount * 7),
+            signals: [`Repeated focus-loss events recorded (${baseResultRecord.focusLossCount}) during the timed competition.`],
             status: "FLAGGED_FOR_REVIEW",
             createdAt: FieldValue.serverTimestamp(),
           });
         }
       }
+      return wonInstantCompetition;
     });
 
+    return { isInstantCompetitionWinner };
 }

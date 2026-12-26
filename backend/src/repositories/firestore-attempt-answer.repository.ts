@@ -54,7 +54,16 @@ export class FirestoreAttemptAnswerRepository implements AttemptAnswerRepository
             id: snapshot.id,
             status: String(data.status ?? ""),
             challengeType: typeof data.challengeType === "string" ? data.challengeType : undefined,
+            competitionMode: typeof data.competitionMode === "string" ? data.competitionMode : undefined,
             questionTimerSeconds: data.questionTimerSeconds === null || data.questionTimerSeconds === undefined ? undefined : Number.isFinite(Number(data.questionTimerSeconds)) ? Number(data.questionTimerSeconds) : undefined,
+            instantCompetition: data.instantCompetition && typeof data.instantCompetition === "object"
+              ? {
+                  closingTimeMs: Number.isFinite(Number(data.instantCompetition.closingTimeMs))
+                    ? Number(data.instantCompetition.closingTimeMs)
+                    : undefined,
+                  hasWinner: Boolean(data.instantCompetition.winner),
+                }
+              : undefined,
             rewardChallenge: data.rewardChallenge && typeof data.rewardChallenge === "object"
               ? data.rewardChallenge as AttemptAnswerQuiz["rewardChallenge"]
               : undefined,

@@ -16,3 +16,7 @@ export function isAdminPreviewAttemptId(attemptId: string): boolean {
 export function attemptCollectionName(attemptId: string): "quiz_preview_attempts" | "quiz_attempts" {
   return isAdminPreviewAttemptId(attemptId) ? "quiz_preview_attempts" : "quiz_attempts";
 }
+
+export function answerCollectionName(isAdminPreview: boolean): "quiz_preview_answers" | "quiz_answers" {
+  return isAdminPreview ? "quiz_preview_answers" : "quiz_answers";
+}

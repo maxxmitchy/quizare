@@ -1,6 +1,6 @@
 import { signOut } from "firebase/auth";
 import { auth, quizareApiBaseUrl } from "./firebase";
-import type { QuestionFlag, Quiz, QuizCreationInput, QuizAnswerKey, QuizQuestionPublic, QuizRegistration, QuizStatus, UserProfile, AuditLogEntry } from "../types/domain";
+import type { InstantCompetitionWinner, QuestionFlag, Quiz, QuizCreationInput, QuizAnswerKey, QuizQuestionPublic, QuizRegistration, QuizStatus, UserProfile, AuditLogEntry } from "../types/domain";
 
 const API_BASE = quizareApiBaseUrl;
 
@@ -468,6 +468,8 @@ export async function fetchVerifiedLeaderboard(quizId: string, cursor?: string |
   currency: string;
   finalizedAt: string | null;
   nextCursor: string | null;
+  instantCompetitionWinner: InstantCompetitionWinner | null;
+  endedWithoutWinner: boolean;
 }> {
   const params = new URLSearchParams({ limit: "50" });
   if (cursor) params.set("cursor", cursor);
@@ -479,6 +481,8 @@ export async function fetchVerifiedLeaderboard(quizId: string, cursor?: string |
     currency: string;
     finalizedAt: string | null;
     nextCursor?: string | null;
+    instantCompetitionWinner?: InstantCompetitionWinner | null;
+    endedWithoutWinner?: boolean;
   }>(`/v1/results/quizzes/${encodeURIComponent(quizId)}/leaderboard?${params.toString()}`);
   if (!Array.isArray(result.leaderboard)) throw new Error("The server returned an invalid leaderboard page.");
   return {
@@ -489,6 +493,8 @@ export async function fetchVerifiedLeaderboard(quizId: string, cursor?: string |
     currency: result.currency,
     finalizedAt: result.finalizedAt,
     nextCursor: result.nextCursor ?? null,
+    instantCompetitionWinner: result.instantCompetitionWinner ?? null,
+    endedWithoutWinner: Boolean(result.endedWithoutWinner),
   };
 }
 
@@ -692,7 +698,7 @@ export async function createQuizThroughApi(params: {
   questions: QuizQuestionPublic[];
   answerKeys: QuizAnswerKey[];
   submitImmediately: boolean;
-}): Promise<{ quiz: Quiz; message: string }> {
+}): Promise<{ quiz: Quiz; sharePath?: string; message: string }> {
   const keys = new Map(params.answerKeys.map((key) => [key.questionId, key]));
   const questions = params.questions.map((question) => {
     const key = keys.get(question.id);
@@ -704,7 +710,7 @@ export async function createQuizThroughApi(params: {
       sourceReference: key.sourceReference,
     };
   });
-  return apiRequest<{ quiz: Quiz; message: string }>("/v1/quizzes", {
+  return apiRequest<{ quiz: Quiz; sharePath?: string; message: string }>("/v1/quizzes", {
     method: "POST",
     body: JSON.stringify({
       ...params.quiz,
@@ -712,6 +718,37 @@ export async function createQuizThroughApi(params: {
       submitImmediately: params.submitImmediately,
     }),
   });
+}
+
+export async function updateInstantCompetitionThroughApi(
+  quizId: string,
+  patch: {
+    title?: string;
+    description?: string;
+    startTimeMs?: number;
+    closingTimeMs?: number;
+  },
+): Promise<{ quiz: Quiz; message: string }> {
+  return apiRequest<{ quiz: Quiz; message: string }>(
+    `/v1/quizzes/${encodeURIComponent(quizId)}/instant-competition`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    },
+  );
+}
+
+export async function cancelInstantCompetitionThroughApi(
+  quizId: string,
+  reason: string,
+): Promise<{ quizId: string; status: QuizStatus; message: string }> {
+  return apiRequest<{ quizId: string; status: QuizStatus; message: string }>(
+    `/v1/quizzes/${encodeURIComponent(quizId)}/cancel`,
+    {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    },
+  );
 }
 
 export interface SponsorLogoUpload {

@@ -29,17 +29,26 @@ export interface RegistrationEligibilityResult {
 export function checkRegistrationEligibility(
   quiz: Pick<
     Quiz,
-    'id' | 'status' | 'visibility' | 'inviteCode' | 'startTimeMs' | 'registrationDeadlineMs' | 'creatorId'
+    | 'id'
+    | 'status'
+    | 'visibility'
+    | 'inviteCode'
+    | 'startTimeMs'
+    | 'registrationDeadlineMs'
+    | 'creatorId'
+    | 'competitionMode'
+    | 'endTimeMs'
+    | 'instantCompetition'
   >,
   userId: string | null,
   existingRegistrations: Pick<QuizRegistration, 'quizId' | 'userId' | 'paymentStatus'>[],
   nowMs: number = Date.now(),
   providedInviteCode?: string
 ): RegistrationEligibilityResult {
-  const enforcedDeadlineMs = computeEnforcedRegistrationDeadline(
-    quiz.startTimeMs,
-    quiz.registrationDeadlineMs
-  );
+  const isInstant = quiz.competitionMode === 'ADMIN_INSTANT_COMPETITION';
+  const enforcedDeadlineMs = isInstant
+    ? Number(quiz.instantCompetition?.closingTimeMs ?? quiz.endTimeMs ?? quiz.registrationDeadlineMs)
+    : computeEnforcedRegistrationDeadline(quiz.startTimeMs, quiz.registrationDeadlineMs);
   const msRemaining = Math.max(0, enforcedDeadlineMs - nowMs);
 
   if (!userId) {
@@ -60,22 +69,57 @@ export function checkRegistrationEligibility(
     };
   }
 
-  if (quiz.status !== 'REGISTRATION_OPEN') {
-    return {
-      allowed: false,
-      reason: `Registration is unavailable while competition status is ${quiz.status.replace(/_/g, ' ').toLowerCase()}.`,
-      enforcedDeadlineMs,
-      msRemaining,
-    };
-  }
+  if (isInstant) {
+    if (quiz.status === 'CANCELLED' || quiz.instantCompetition?.cancelledAtMs) {
+      return {
+        allowed: false,
+        reason: 'This competition was cancelled by an administrator.',
+        enforcedDeadlineMs,
+        msRemaining: 0,
+      };
+    }
+    if (quiz.instantCompetition?.winner) {
+      return {
+        allowed: false,
+        reason: 'A verified first-perfect-score winner has already claimed this competition.',
+        enforcedDeadlineMs,
+        msRemaining: 0,
+      };
+    }
+    if (!['REGISTRATION_OPEN', 'LIVE'].includes(quiz.status)) {
+      return {
+        allowed: false,
+        reason: `Registration is unavailable while competition status is ${quiz.status.replace(/_/g, ' ').toLowerCase()}.`,
+        enforcedDeadlineMs,
+        msRemaining,
+      };
+    }
+    if (nowMs >= enforcedDeadlineMs) {
+      return {
+        allowed: false,
+        reason: 'The competition window has closed.',
+        enforcedDeadlineMs,
+        msRemaining: 0,
+      };
+    }
+  } else {
+    if (quiz.status !== 'REGISTRATION_OPEN') {
+      return {
+        allowed: false,
+        reason: `Registration is unavailable while competition status is ${quiz.status.replace(/_/g, ' ').toLowerCase()}.`,
+        enforcedDeadlineMs,
+        msRemaining,
+      };
+    }
 
-  if (nowMs >= enforcedDeadlineMs) {
-    return {
-      allowed: false,
-      reason: 'Registration closed automatically at the 24-hour pre-competition deadline.',
-      enforcedDeadlineMs,
-      msRemaining: 0,
-    };
+    if (nowMs >= enforcedDeadlineMs) {
+      return {
+        allowed: false,
+        reason: 'Registration closed automatically at the 24-hour pre-competition deadline.',
+        enforcedDeadlineMs,
+        msRemaining: 0,
+      };
+    }
   }
 
   if (quiz.visibility === 'PRIVATE') {

@@ -16,6 +16,7 @@ import { PageBreadcrumb } from './PageBreadcrumb';
 import { LearnView } from './upshift/LearnView';
 import { QuizDetailsSkeleton } from './QuizDetailsSkeleton';
 import { fetchQuizQuestionSet } from '../services/quizareApi';
+import { canAdminPreviewQuiz, hasAdminRole } from '../domain/auth-claims';
 import type { Quiz } from '../types/domain';
 
 class LearnSectionErrorBoundary extends Component<{ children: React.ReactNode }, { failed: boolean }> {
@@ -86,7 +87,9 @@ export const QuizDetailsView: React.FC = () => {
         try {
           const questionSet = await fetchQuizQuestionSet(selectedQuizId);
           if (!active) return;
-          if (questionSet.quiz.creatorId !== currentUser.uid) throw new Error('This challenge is not available to this account.');
+          if (questionSet.quiz.creatorId !== currentUser.uid && !hasAdminRole(currentUser.roles)) {
+            throw new Error('This challenge is not available to this account.');
+          }
           setOwnedQuiz(questionSet.quiz);
           setDetailLookupStatus('idle');
         } catch {
@@ -94,7 +97,7 @@ export const QuizDetailsView: React.FC = () => {
         }
       });
     return () => { active = false; window.clearTimeout(lookupTimeout); };
-  }, [activeView, selectedQuizId, loadPublicChallenge, currentUser?.uid, authReady, cachedQuiz?.visibility]);
+  }, [activeView, selectedQuizId, loadPublicChallenge, currentUser?.uid, currentUser?.roles, authReady, cachedQuiz?.visibility]);
 
   const handlePrivateChallengePreview = async () => {
     if (!selectedQuizId || !inviteCodeInput.trim() || !isFirebaseAuthenticated) {
@@ -150,6 +153,15 @@ export const QuizDetailsView: React.FC = () => {
   );
 
   const isHostOwnQuiz = Boolean(currentUser && quiz.creatorId === currentUser.uid);
+  const isInstantCompetition = quiz.competitionMode === 'ADMIN_INSTANT_COMPETITION';
+  const instantWinner = quiz.instantCompetition?.winner ?? null;
+  const isCancelled = quiz.status === 'CANCELLED';
+  const instantClosingTimeMs = Number.isFinite(Number(quiz.instantCompetition?.closingTimeMs))
+    ? Number(quiz.instantCompetition?.closingTimeMs)
+    : quiz.registrationDeadlineMs;
+  const instantEndedWithoutWinner = isInstantCompetition
+    && quiz.status === 'RESULTS_FINALIZED'
+    && !instantWinner;
   const isRewardChallenge = quiz.challengeType === 'REWARD' && Boolean(quiz.rewardChallenge);
   const rewardFundingPending = isRewardChallenge && !['VERIFIED', 'REFUND_PENDING', 'REFUNDED'].includes(String(quiz.rewardChallenge?.fundingStatus ?? ''));
   const rewardRegistrationUnavailable = isRewardChallenge && (rewardFundingPending || quiz.status !== 'REGISTRATION_OPEN');
@@ -197,19 +209,25 @@ export const QuizDetailsView: React.FC = () => {
     }
   };
 
-  const breadcrumbStatusLabel = rewardFundingPending
-    ? (['FAILED', 'RECONCILIATION_REQUIRED'].includes(String(quiz.rewardChallenge?.fundingStatus)) ? 'Funding needs attention' : 'Awaiting funding')
-    : quiz.rewardChallenge?.status === 'WINNER_PENDING_VERIFICATION' ? 'Winner verification'
-      : quiz.rewardChallenge?.status === 'EXPIRED' ? 'Expired — no winner'
-        : quiz.rewardChallenge?.status === 'REFUND_PENDING' ? 'Refund pending'
-          : quiz.rewardChallenge?.status === 'REFUNDED' ? 'Reward refunded'
-            : quiz.rewardChallenge?.status === 'AWARDED' ? 'Winner verified · payout unavailable'
-              : quiz.rewardChallenge?.status === 'PAID' ? 'Payout record · disbursement inactive'
-                : isRewardChallenge && quiz.status !== 'SUSPENDED' && quiz.rewardChallenge?.status === 'LIVE' && Date.now() > Number(quiz.rewardChallenge?.endsAtMs ?? 0) ? 'Window closed · expiry review'
-                  : isRewardChallenge && quiz.status === 'APPROVED' ? 'Awaiting activation'
-                    : quiz.status === 'LIVE' ? 'Live now'
-                      : quiz.status === 'REGISTRATION_OPEN' ? 'Registration open'
-                        : quiz.status.replace(/_/g, ' ').toLowerCase();
+  const breadcrumbStatusLabel = isCancelled
+    ? 'Cancelled'
+    : isInstantCompetition && instantWinner
+      ? 'Winner confirmed'
+      : instantEndedWithoutWinner
+        ? 'Closed — no winner'
+        : rewardFundingPending
+          ? (['FAILED', 'RECONCILIATION_REQUIRED'].includes(String(quiz.rewardChallenge?.fundingStatus)) ? 'Funding needs attention' : 'Awaiting funding')
+          : quiz.rewardChallenge?.status === 'WINNER_PENDING_VERIFICATION' ? 'Winner verification'
+            : quiz.rewardChallenge?.status === 'EXPIRED' ? 'Expired — no winner'
+              : quiz.rewardChallenge?.status === 'REFUND_PENDING' ? 'Refund pending'
+                : quiz.rewardChallenge?.status === 'REFUNDED' ? 'Reward refunded'
+                  : quiz.rewardChallenge?.status === 'AWARDED' ? 'Winner verified · payout unavailable'
+                    : quiz.rewardChallenge?.status === 'PAID' ? 'Payout record · disbursement inactive'
+                      : isRewardChallenge && quiz.status !== 'SUSPENDED' && quiz.rewardChallenge?.status === 'LIVE' && Date.now() > Number(quiz.rewardChallenge?.endsAtMs ?? 0) ? 'Window closed · expiry review'
+                        : isRewardChallenge && quiz.status === 'APPROVED' ? 'Awaiting activation'
+                          : quiz.status === 'LIVE' ? 'Live now'
+                            : quiz.status === 'REGISTRATION_OPEN' ? (isInstantCompetition ? 'Scheduled' : 'Registration open')
+                              : quiz.status.replace(/_/g, ' ').toLowerCase();
 
   return (
     <main className="quizare-workspace mx-auto w-full max-w-[1100px] space-y-6 bg-[var(--quizare-canvas-warm)] px-4 py-6 dark:bg-transparent sm:px-6 sm:py-8">
@@ -236,7 +254,11 @@ export const QuizDetailsView: React.FC = () => {
       <section className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
         <div className="min-w-0 space-y-5">
           <div className="min-w-0 space-y-5">
-          <div className="flex flex-wrap items-center gap-2"><p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">{quiz.categoryName} · {quiz.difficulty.toLowerCase()}</p>{isRewardChallenge && <span className="rounded-full bg-[var(--quizare-accent-ink)]/20 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]">Reward Challenge</span>}</div>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">{quiz.categoryName} · {quiz.difficulty.toLowerCase()}</p>
+            {isRewardChallenge && <span className="rounded-full bg-[var(--quizare-accent-ink)]/20 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]">Reward Challenge</span>}
+            {isInstantCompetition && <span className="rounded-full bg-[var(--quizare-brand-soft)] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--quizare-brand-ink)] dark:bg-[var(--quizare-accent-ink)]/20 dark:text-[var(--quizare-accent-ink)]">First Perfect Score Wins</span>}
+          </div>
           <h1 className="mt-2 type-page-title text-[var(--quizare-brand-ink)] dark:text-white">{quiz.title}</h1>
           <p className="mt-3 max-w-2xl line-clamp-2 text-sm leading-6 text-neutral-500 dark:text-neutral-400">{quiz.description}</p>
           {Array.isArray(quiz.sponsors) && quiz.sponsors.length > 0 && (
@@ -260,10 +282,43 @@ export const QuizDetailsView: React.FC = () => {
             <span className="rounded-xl bg-white px-3 py-2 text-xs font-semibold text-neutral-700 dark:bg-[var(--quizare-surface-ink)] dark:text-neutral-200">{quiz.scoringConfig.pointsPerCorrect} pts / correct</span>
           </div>
         </div>
+        {isCancelled && (
+          <div data-testid="instant-competition-cancelled-banner" role="status" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-red-800 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-200">
+            <p className="font-semibold">This competition has been cancelled by an administrator.</p>
+            {quiz.instantCompetition?.cancelReason && <p className="mt-1 leading-5">{quiz.instantCompetition.cancelReason}</p>}
+          </div>
+        )}
+        {instantWinner && (
+          <div data-testid="instant-competition-winner-card" className="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4 dark:border-emerald-800/60 dark:bg-emerald-950/25 sm:p-5">
+            <div className="flex items-start gap-3">
+              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-600 text-white"><Trophy className="h-5 w-5" /></div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Confirmed Winner · First Perfect Score</p>
+                <p className="mt-1 font-display text-lg font-bold text-neutral-950 dark:text-white">{instantWinner.userName} <span className="text-xs font-normal text-neutral-600 dark:text-neutral-300">@{instantWinner.handle}</span></p>
+                <p className="mt-1 text-xs text-neutral-700 dark:text-neutral-200">
+                  {instantWinner.correctCount}/{instantWinner.totalQuestions} correct (100%) · {instantWinner.score} points · Confirmed {new Date(instantWinner.confirmedAtMs).toLocaleString()}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+        {instantEndedWithoutWinner && (
+          <div data-testid="instant-competition-no-winner-banner" role="status" className="rounded-2xl border border-neutral-200 bg-white p-4 text-xs text-neutral-700 dark:border-neutral-800 dark:bg-[var(--quizare-surface-ink)] dark:text-neutral-200">
+            <p className="font-semibold text-neutral-950 dark:text-white">Competition closed — no winner</p>
+            <p className="mt-1 leading-5 text-neutral-600 dark:text-neutral-400">The scheduled competition window ended without a 100% perfect score.</p>
+          </div>
+        )}
         <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-ink)]">
           <div className="grid grid-cols-2 gap-3">
-            <div><p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Starts</p><p className="mt-1 text-xs font-semibold text-neutral-900 dark:text-white">{new Date(quiz.startTimeMs).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}</p><p className="text-[11px] text-neutral-500">{new Date(quiz.startTimeMs).toLocaleTimeString('en-NG', { hour: 'numeric', minute: '2-digit' })}</p></div>
-            <div><p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Registration closes</p><p className="mt-1 text-xs font-semibold text-neutral-900 dark:text-white">{new Date(quiz.registrationDeadlineMs).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' })}</p></div>
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Starts (your local time)</p>
+              <p className="mt-1 text-xs font-semibold text-neutral-900 dark:text-white">{new Date(quiz.startTimeMs).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+              <p className="text-[11px] text-neutral-500">{new Date(quiz.startTimeMs).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</p>
+            </div>
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">{isInstantCompetition ? 'Competition closes' : 'Registration closes'}</p>
+              <p className="mt-1 text-xs font-semibold text-neutral-900 dark:text-white">{new Date(isInstantCompetition ? instantClosingTimeMs : quiz.registrationDeadlineMs).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</p>
+            </div>
           </div>
         </div>
         </div>
@@ -290,7 +345,15 @@ export const QuizDetailsView: React.FC = () => {
               </div>
             </div>
 
-            {isRewardChallenge && quiz.rewardChallenge ? <>
+            {isInstantCompetition ? (
+              <div className="rounded-xl border border-[var(--quizare-accent-strong)]/25 bg-[var(--quizare-accent-ink)]/10 px-3 py-3 dark:border-[var(--quizare-accent-ink)]/20">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]">First Perfect Completion Wins</p>
+                <p className="mt-1 text-[11px] leading-5 text-neutral-700 dark:text-neutral-200">
+                  Complete every question in one sitting with 100% accuracy once the competition opens. The first verified perfect completion wins immediately.
+                </p>
+                <p className="mt-1.5 text-[10px] text-neutral-500 dark:text-neutral-400">Published directly by an administrator without moderator review. Real-money payouts are not enabled.</p>
+              </div>
+            ) : isRewardChallenge && quiz.rewardChallenge ? <>
               <div className="rounded-xl bg-[var(--quizare-accent-ink)]/15 px-3 py-2.5 dark:bg-[var(--quizare-accent-ink)]/10">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)] sm:text-[11px]">Configured reward · illustrative</p>
                 <strong className="mt-1 block font-display text-lg font-bold leading-tight tracking-[-0.03em] text-[var(--quizare-brand-ink)] dark:text-white sm:text-xl">{formatMinorCurrency(quiz.rewardChallenge.amountMinor, quiz.rewardChallenge.currency)}</strong>
@@ -332,9 +395,10 @@ export const QuizDetailsView: React.FC = () => {
 
             {/* Primary Actions */}
             <div className="space-y-3 pt-1">
-              {currentUser?.roles.includes('ADMIN') && ['LIVE', 'RESULTS_FINALIZED'].includes(quiz.status) && (
+              {canAdminPreviewQuiz(quiz, currentUser?.roles) && (
                 <button
                   type="button"
+                  data-testid="admin-preview-button"
                   onClick={() => navigate('live-arena', quiz.id)}
                   className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--quizare-accent-strong)]/40 bg-[var(--quizare-accent-ink)]/15 px-4 py-3 text-xs font-bold text-[var(--quizare-brand-ink)] transition-colors hover:bg-[var(--quizare-accent-ink)]/25 dark:text-[var(--quizare-accent-ink)]"
                 >
@@ -342,7 +406,11 @@ export const QuizDetailsView: React.FC = () => {
                   Preview as participant
                 </button>
               )}
-              {quiz.status === 'RESULTS_FINALIZED' ? (
+              {isCancelled ? (
+                <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-center text-xs font-medium text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300">
+                  Registration and participation are closed because this competition was cancelled.
+                </div>
+              ) : quiz.status === 'RESULTS_FINALIZED' ? (
                 <button
                   type="button"
                   onClick={() => navigate('results', quiz.id)}
@@ -369,6 +437,7 @@ export const QuizDetailsView: React.FC = () => {
                   ) : quiz.status === 'LIVE' ? (
                     <button
                       type="button"
+                      data-testid="start-live-challenge-button"
                       onClick={() => navigate('live-arena', quiz.id)}
                       className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--quizare-brand-ink)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--quizare-brand-hover)] dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]"
                     >
@@ -376,8 +445,8 @@ export const QuizDetailsView: React.FC = () => {
                       Start live challenge
                     </button>
                   ) : (
-                    <div className="rounded-lg border border-neutral-200 px-4 py-3 text-center text-xs text-neutral-500 dark:border-neutral-800">
-                      Your place is reserved. The challenge has not started yet.
+                    <div data-testid="scheduled-waiting-notice" className="rounded-lg border border-neutral-200 px-4 py-3 text-center text-xs text-neutral-500 dark:border-neutral-800">
+                      Your place is reserved. The challenge opens at {new Date(quiz.startTimeMs).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}.
                     </div>
                   )}
                 </div>
@@ -385,7 +454,10 @@ export const QuizDetailsView: React.FC = () => {
                 <>
                   {(() => {
                     const isHostOwnQuiz = Boolean(currentUser && quiz.creatorId === currentUser.uid);
-                    const registrationIsOpen = quiz.status === 'REGISTRATION_OPEN'
+                    const openForInstant = isInstantCompetition
+                      && (quiz.status === 'REGISTRATION_OPEN' || quiz.status === 'LIVE')
+                      && !instantWinner;
+                    const registrationIsOpen = (quiz.status === 'REGISTRATION_OPEN' || openForInstant)
                       && eligibility.msRemaining > 0
                       && !rewardFundingPending
                       && !rewardRegistrationUnavailable

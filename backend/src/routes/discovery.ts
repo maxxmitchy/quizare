@@ -1,6 +1,11 @@
 import { Router, type NextFunction, type Request, type RequestHandler, type Response } from "express";
 import { FieldPath } from "firebase-admin/firestore";
 import { adminDb } from "../firebase.js";
+import {
+  isAdminInstantCompetition,
+  resolveEffectiveInstantQuizStatus,
+  toPublicInstantWinner,
+} from "../domain/admin-instant-competition.js";
 
 export const discoveryRouter = Router();
 
@@ -26,16 +31,34 @@ const decodeCursor = (value: unknown): DiscoveryCursor | null => {
   }
 };
 
-const toPublicQuiz = (snapshot: FirebaseFirestore.QueryDocumentSnapshot): FirebaseFirestore.DocumentData => {
-  const data = snapshot.data();
+const serializePublicQuiz = (id: string, data: FirebaseFirestore.DocumentData, nowMs: number = Date.now()): FirebaseFirestore.DocumentData => {
   const { inviteCode: _privateInviteCode, ...publicData } = data;
+  const isInstant = isAdminInstantCompetition(data);
+  const effectiveStatus = isInstant ? resolveEffectiveInstantQuizStatus(data, nowMs) : data.status;
+  const sanitizedInstantConfig = isInstant && data.instantCompetition && typeof data.instantCompetition === "object"
+    ? {
+        closingTimeMs: Number(data.instantCompetition.closingTimeMs ?? data.endTimeMs ?? 0),
+        zeroModeratorReviewAcknowledged: data.instantCompetition.zeroModeratorReviewAcknowledged === true,
+        publishedAtMs: Number(data.instantCompetition.publishedAtMs ?? data.createdAtMs ?? 0),
+        publishedBy: String(data.instantCompetition.publishedBy ?? ""),
+        endedWithoutWinnerAtMs: data.instantCompetition.endedWithoutWinnerAtMs ?? null,
+        cancelledAtMs: data.instantCompetition.cancelledAtMs ?? null,
+        cancelReason: typeof data.instantCompetition.cancelReason === "string" ? data.instantCompetition.cancelReason : null,
+        winner: toPublicInstantWinner(data.instantCompetition.winner),
+      }
+    : data.instantCompetition ?? null;
   return {
     ...publicData,
-    id: snapshot.id,
+    status: effectiveStatus,
+    ...(isInstant ? { instantCompetition: sanitizedInstantConfig } : {}),
+    id,
     createdAtMs: Number.isFinite(Number(data.createdAtMs)) ? Number(data.createdAtMs) : data.createdAt?.toMillis?.() ?? 0,
     updatedAtMs: Number.isFinite(Number(data.updatedAtMs)) ? Number(data.updatedAtMs) : data.updatedAt?.toMillis?.() ?? 0,
   };
 };
+
+const toPublicQuiz = (snapshot: FirebaseFirestore.QueryDocumentSnapshot): FirebaseFirestore.DocumentData =>
+  serializePublicQuiz(snapshot.id, snapshot.data());
 
 const matchesSearch = (quiz: FirebaseFirestore.DocumentData, needle: string): boolean => {
   if (!needle) return true;
@@ -139,16 +162,11 @@ discoveryRouter.get("/challenges/:quizId", asyncRoute(async (req, res) => {
   const snapshot = await adminDb.collection("quizzes").doc(quizId).get();
   if (!snapshot.exists) return res.status(404).json({ error: { code: "CHALLENGE_NOT_FOUND", message: "Challenge not found." } });
   const quiz = snapshot.data()!;
-  if (quiz.visibility !== "PUBLIC" || !(PUBLIC_STATUSES as readonly string[]).includes(String(quiz.status))) {
+  const allowCancelledInstantLink = isAdminInstantCompetition(quiz) && quiz.status === "CANCELLED";
+  if (quiz.visibility !== "PUBLIC" || (!(PUBLIC_STATUSES as readonly string[]).includes(String(quiz.status)) && !allowCancelledInstantLink)) {
     return res.status(404).json({ error: { code: "CHALLENGE_NOT_FOUND", message: "Challenge not found." } });
   }
-  const { inviteCode: _privateInviteCode, ...publicData } = quiz;
   return res.json({
-    quiz: {
-      ...publicData,
-      id: snapshot.id,
-      createdAtMs: Number.isFinite(Number(quiz.createdAtMs)) ? Number(quiz.createdAtMs) : quiz.createdAt?.toMillis?.() ?? 0,
-      updatedAtMs: Number.isFinite(Number(quiz.updatedAtMs)) ? Number(quiz.updatedAtMs) : quiz.updatedAt?.toMillis?.() ?? 0,
-    },
+    quiz: serializePublicQuiz(snapshot.id, quiz),
   });
 }));

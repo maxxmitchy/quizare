@@ -1,12 +1,26 @@
+import { createHash } from "node:crypto";
 import type { SqlPool } from "./postgres-learning-progress.repository.js";
 import type {
-  RewardSettlementRepository, ReserveSettlementCommand, SettlementTransitionCommand, SettlementStatus,
+  IngestProviderWebhookCommand,
+  IngestProviderWebhookResult,
+  RecordPrivateBeneficiaryCommand,
+  RewardSettlementRepository,
+  ReserveSettlementCommand,
+  SettlementTransitionCommand,
+  SettlementStatus,
 } from "./reward-settlement.repository.js";
 
 type Row = Record<string, unknown> & { status: SettlementStatus; current_attempt_id: string | null };
 const reject = (message: string, code: string, status = 409) =>
   Object.assign(new Error(message), { code, status });
 const validHash = (value: string) => /^[a-f0-9]{64}$/.test(value);
+const validOpaqueRecipientRef = (value: string) => {
+  const trimmed = value.trim();
+  if (trimmed.length < 4 || trimmed.length > 160) return false;
+  // Reject bare numeric strings (such as raw 10-digit NUBAN bank accounts).
+  if (/^\d{8,20}$/.test(trimmed)) return false;
+  return /^[A-Za-z][A-Za-z0-9:_-]{3,159}$/.test(trimmed);
+};
 const payoutTransitions: Record<SettlementStatus, SettlementStatus[]> = {
   PENDING: ["PROCESSING", "FAILED", "RECONCILIATION_REQUIRED"],
   PROCESSING: ["PAID", "FAILED", "REVERSED", "RECONCILIATION_REQUIRED"],
@@ -24,6 +38,12 @@ const refundTransitions: Record<SettlementStatus, SettlementStatus[]> = {
   REVERSED: [],
   REFUNDED: [],
   RECONCILIATION_REQUIRED: ["PROCESSING", "REFUNDED", "FAILED"],
+};
+const fundingTransitions: Record<string, string[]> = {
+  PENDING: ["VERIFIED", "RECONCILIATION_REQUIRED"],
+  RECONCILIATION_REQUIRED: ["VERIFIED", "REFUNDED"],
+  VERIFIED: ["REFUNDED", "RECONCILIATION_REQUIRED"],
+  REFUNDED: [],
 };
 
 function assertReservation(command: ReserveSettlementCommand, refund: boolean): void {
@@ -240,6 +260,250 @@ export class PostgresRewardSettlementRepository implements RewardSettlementRepos
       );
       await connection.query("COMMIT");
       return command.nextStatus;
+    } catch (error) {
+      try { await connection.query("ROLLBACK"); } catch { /* preserve original */ }
+      throw error;
+    } finally { connection.release(); }
+  }
+
+  async recordPrivateBeneficiaryDestination(command: RecordPrivateBeneficiaryCommand): Promise<{
+    quizId: string;
+    beneficiaryUserId: string;
+    destinationFingerprintSha256: string;
+  }> {
+    if (!command.quizId || !command.beneficiaryUserId || command.provider !== "TRANSACTPAY"
+      || !validOpaqueRecipientRef(command.providerRecipientRef)
+      || !validHash(command.destinationFingerprintSha256)
+      || !command.verifiedByAdminId.trim()
+      || !Number.isSafeInteger(command.verifiedAtMs) || command.verifiedAtMs < 1) {
+      throw reject("Private beneficiary destination reference is invalid.", "INVALID_PRIVATE_BENEFICIARY_DESTINATION", 400);
+    }
+    const connection = await this.pool.connect();
+    try {
+      await connection.query("BEGIN");
+      const payout = await connection.query<{ winner_user_id: string; beneficiary_user_id: string; status: string }>(
+        "SELECT winner_user_id,beneficiary_user_id,status FROM reward_payouts WHERE quiz_id=$1 FOR UPDATE",
+        [command.quizId],
+      );
+      const row = payout.rows[0];
+      if (!row) throw reject("Payout ledger not found for this challenge.", "PAYOUT_NOT_FOUND", 404);
+      if (row.winner_user_id !== command.beneficiaryUserId || row.beneficiary_user_id !== command.beneficiaryUserId) {
+        throw reject("Private payout destination must belong to the confirmed winner.", "BENEFICIARY_MISMATCH", 403);
+      }
+      if (row.status === "PAID") {
+        throw reject("Paid payout destinations are immutable.", "PAYOUT_ALREADY_SETTLED", 409);
+      }
+      await connection.query(
+        `INSERT INTO reward_payout_private_destinations
+          (quiz_id,beneficiary_user_id,provider,provider_recipient_ref,destination_fingerprint_sha256,verified_by_admin_id,verified_at_ms,updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,now())
+         ON CONFLICT (quiz_id) DO UPDATE
+         SET provider_recipient_ref=EXCLUDED.provider_recipient_ref,
+             destination_fingerprint_sha256=EXCLUDED.destination_fingerprint_sha256,
+             verified_by_admin_id=EXCLUDED.verified_by_admin_id,
+             verified_at_ms=EXCLUDED.verified_at_ms,
+             updated_at=now()`,
+        [
+          command.quizId,
+          command.beneficiaryUserId,
+          command.provider,
+          command.providerRecipientRef.trim(),
+          command.destinationFingerprintSha256,
+          command.verifiedByAdminId.trim(),
+          command.verifiedAtMs,
+        ],
+      );
+      await connection.query("COMMIT");
+      return {
+        quizId: command.quizId,
+        beneficiaryUserId: command.beneficiaryUserId,
+        destinationFingerprintSha256: command.destinationFingerprintSha256,
+      };
+    } catch (error) {
+      try { await connection.query("ROLLBACK"); } catch { /* preserve original */ }
+      throw error;
+    } finally { connection.release(); }
+  }
+
+  async ingestVerifiedProviderWebhook(command: IngestProviderWebhookCommand): Promise<IngestProviderWebhookResult> {
+    if (command.signatureVerified !== true) {
+      throw reject("Provider webhook signature verification is required before ingestion.", "WEBHOOK_SIGNATURE_UNVERIFIED", 401);
+    }
+    if (!command.eventId.trim() || command.eventId.trim().length < 4
+      || command.provider !== "TRANSACTPAY"
+      || !["FUNDING", "PAYOUT", "REFUND"].includes(command.subsystem)
+      || !command.quizId || !command.providerReference.trim()
+      || !command.eventType.trim()
+      || !Number.isSafeInteger(command.amountMinor) || command.amountMinor <= 0
+      || command.currency !== "NGN"
+      || !validHash(command.payloadSha256)
+      || !Number.isSafeInteger(command.occurredAtMs) || command.occurredAtMs < 1
+      || !Number.isSafeInteger(command.receivedAtMs) || command.receivedAtMs < 1) {
+      throw reject("Provider webhook payload is invalid.", "INVALID_PROVIDER_WEBHOOK", 400);
+    }
+
+    const table = command.subsystem === "FUNDING"
+      ? "reward_funding"
+      : command.subsystem === "REFUND"
+        ? "reward_refunds"
+        : "reward_payouts";
+    const allowedTransitions: Record<string, string[]> = command.subsystem === "FUNDING"
+      ? fundingTransitions
+      : command.subsystem === "REFUND"
+        ? refundTransitions
+        : payoutTransitions;
+
+    const connection = await this.pool.connect();
+    try {
+      await connection.query("BEGIN");
+      await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [command.eventId]);
+      const existing = await connection.query<{ payload_sha256: string; disposition: "APPLIED" | "RECONCILIATION_REQUIRED" | "IGNORED" }>(
+        "SELECT payload_sha256,disposition FROM reward_provider_webhooks WHERE event_id=$1",
+        [command.eventId],
+      );
+      if (existing.rows[0]) {
+        if (existing.rows[0].payload_sha256 !== command.payloadSha256) {
+          throw reject("Webhook event ID was already recorded with a different payload digest.", "WEBHOOK_PAYLOAD_CONFLICT", 409);
+        }
+        await connection.query("COMMIT");
+        return {
+          eventId: command.eventId,
+          duplicate: true,
+          disposition: existing.rows[0].disposition,
+          resultingStatus: null,
+        };
+      }
+
+      const aggregate = await connection.query<{
+        status: string;
+        amount_minor: number | string;
+        currency: string;
+        provider_reference: string | null;
+        current_attempt_id: string | null;
+      }>(
+        `SELECT status,amount_minor,currency,provider_reference,current_attempt_id FROM ${table} WHERE quiz_id=$1 FOR UPDATE`,
+        [command.quizId],
+      );
+      const row = aggregate.rows[0];
+      if (!row) {
+        throw reject("Target reward settlement aggregate was not found.", "SETTLEMENT_AGGREGATE_NOT_FOUND", 404);
+      }
+
+      const amountMismatch = Number(row.amount_minor) !== command.amountMinor || row.currency.trim() !== command.currency;
+      const referenceMismatch = Boolean(row.provider_reference && row.provider_reference !== command.providerReference);
+      const alreadyAtTarget = row.status === command.targetStatus;
+      const transitionPermitted = Boolean(allowedTransitions[row.status]?.includes(command.targetStatus));
+
+      let disposition: "APPLIED" | "RECONCILIATION_REQUIRED" | "IGNORED" = "APPLIED";
+      let resultingStatus: string = row.status;
+
+      if (amountMismatch || referenceMismatch || command.targetStatus === "RECONCILIATION_REQUIRED") {
+        disposition = "RECONCILIATION_REQUIRED";
+        if (allowedTransitions[row.status]?.includes("RECONCILIATION_REQUIRED")) {
+          resultingStatus = "RECONCILIATION_REQUIRED";
+          if (command.subsystem === "FUNDING") {
+            await connection.query(
+              "UPDATE reward_funding SET status='RECONCILIATION_REQUIRED',updated_at=now() WHERE quiz_id=$1",
+              [command.quizId],
+            );
+          } else {
+            await connection.query(
+              `UPDATE ${table} SET status='RECONCILIATION_REQUIRED',updated_at_ms=$2 WHERE quiz_id=$1`,
+              [command.quizId, command.receivedAtMs],
+            );
+          }
+        }
+      } else if (alreadyAtTarget) {
+        disposition = "IGNORED";
+      } else if (transitionPermitted) {
+        resultingStatus = command.targetStatus;
+        if (command.subsystem === "FUNDING") {
+          await connection.query(
+            `UPDATE reward_funding
+             SET status=$2,provider_reference=COALESCE(provider_reference,$3),
+                 verified_at=CASE WHEN $2='VERIFIED' THEN COALESCE(verified_at,now()) ELSE verified_at END,
+                 updated_at=now()
+             WHERE quiz_id=$1`,
+            [command.quizId, command.targetStatus, command.providerReference],
+          );
+        } else {
+          await connection.query(
+            `UPDATE ${table}
+             SET status=$2,provider_reference=COALESCE(provider_reference,$3),updated_at_ms=$4,
+                 ${command.subsystem === "REFUND" ? "refunded_at_ms=CASE WHEN $2='REFUNDED' THEN $4 ELSE refunded_at_ms END" : "paid_at_ms=CASE WHEN $2='PAID' THEN $4 ELSE paid_at_ms END"}
+             WHERE quiz_id=$1`,
+            [command.quizId, command.targetStatus, command.providerReference, command.receivedAtMs],
+          );
+        }
+      } else {
+        disposition = "RECONCILIATION_REQUIRED";
+        if (allowedTransitions[row.status]?.includes("RECONCILIATION_REQUIRED")) {
+          resultingStatus = "RECONCILIATION_REQUIRED";
+          if (command.subsystem === "FUNDING") {
+            await connection.query(
+              "UPDATE reward_funding SET status='RECONCILIATION_REQUIRED',updated_at=now() WHERE quiz_id=$1",
+              [command.quizId],
+            );
+          } else {
+            await connection.query(
+              `UPDATE ${table} SET status='RECONCILIATION_REQUIRED',updated_at_ms=$2 WHERE quiz_id=$1`,
+              [command.quizId, command.receivedAtMs],
+            );
+          }
+        }
+      }
+
+      const attemptId = command.attemptId ?? row.current_attempt_id ?? `webhook_${command.eventId}`;
+      await connection.query(
+        `INSERT INTO reward_provider_webhooks
+          (event_id,provider,subsystem,quiz_id,attempt_id,provider_reference,event_type,amount_minor,currency,signature_verified,payload_sha256,occurred_at_ms,received_at_ms,disposition)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,true,$10,$11,$12,$13)`,
+        [
+          command.eventId, command.provider, command.subsystem, command.quizId, attemptId,
+          command.providerReference, command.eventType, command.amountMinor, command.currency,
+          command.payloadSha256, command.occurredAtMs, command.receivedAtMs, disposition,
+        ],
+      );
+
+      if (disposition !== "IGNORED") {
+        const eventKeyHash = createHash("sha256")
+          .update(`webhook:${command.provider}:${command.eventId}:${command.subsystem}:${resultingStatus}`)
+          .digest("hex");
+        await connection.query(
+          `INSERT INTO reward_financial_events
+            (id,quiz_id,subsystem,attempt_id,event_key_hash,from_status,to_status,provider_reference,amount_minor,currency,occurred_at_ms,payload)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb)
+           ON CONFLICT (event_key_hash) DO NOTHING`,
+          [
+            `evt_wh_${eventKeyHash.slice(0, 44)}`,
+            command.quizId,
+            command.subsystem,
+            attemptId,
+            eventKeyHash,
+            row.status,
+            resultingStatus,
+            command.providerReference,
+            command.amountMinor,
+            command.currency,
+            command.receivedAtMs,
+            JSON.stringify({
+              webhookEventId: command.eventId,
+              eventType: command.eventType,
+              disposition,
+              amountMismatch,
+              referenceMismatch,
+            }),
+          ],
+        );
+      }
+
+      await connection.query("COMMIT");
+      return {
+        eventId: command.eventId,
+        duplicate: false,
+        disposition,
+        resultingStatus,
+      };
     } catch (error) {
       try { await connection.query("ROLLBACK"); } catch { /* preserve original */ }
       throw error;

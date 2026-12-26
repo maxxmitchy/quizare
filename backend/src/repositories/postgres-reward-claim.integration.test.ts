@@ -15,6 +15,7 @@ const migrationNames = [
   "0013_attempt_and_reward_settlement_ledgers.sql",
   "0014_attempt_finalization_side_effects.sql",
   "0015_attempt_under_review_status.sql",
+  "0018_instant_competition_and_reward_settlement_parity.sql",
 ];
 
 test("PostgreSQL reward claims promote the earliest accepted ordinal deterministically, freeze review and count exactly once", { skip: !databaseUrl }, async () => {

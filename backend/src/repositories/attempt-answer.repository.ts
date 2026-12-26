@@ -30,7 +30,12 @@ export type AttemptAnswerQuiz = {
   id: string;
   status: string;
   challengeType?: string;
+  competitionMode?: string;
   questionTimerSeconds?: number;
+  instantCompetition?: {
+    closingTimeMs?: number;
+    hasWinner?: boolean;
+  };
   rewardChallenge?: {
     status?: string;
     fundingStatus?: string;

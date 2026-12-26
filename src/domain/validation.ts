@@ -43,17 +43,21 @@ export interface QuizDraftValidationInput {
   creatorId: string;
   reviewerId: string;
   startTimeMs: number;
+  closingTimeMs?: number;
   registrationDeadlineMs: number;
   questionTimerSeconds: number;
   entryFeeMinor: number;
   questionCount: number;
   prizeSplit: PrizeSplit;
+  competitionMode?: 'STANDARD' | 'ADMIN_INSTANT_COMPETITION';
+  zeroModeratorReviewAcknowledged?: boolean;
   nowMs?: number;
 }
 
 export function validateQuizDraft(input: QuizDraftValidationInput): ValidationResult {
   const errors: string[] = [];
   const now = input.nowMs ?? Date.now();
+  const isInstant = input.competitionMode === 'ADMIN_INSTANT_COMPETITION';
 
   const title = input.title.trim();
   if (title.length < 5 || title.length > 120) {
@@ -69,7 +73,11 @@ export function validateQuizDraft(input: QuizDraftValidationInput): ValidationRe
     errors.push('A valid category is required.');
   }
 
-  if (!input.reviewerId || input.reviewerId === input.creatorId) {
+  if (isInstant) {
+    if (!input.zeroModeratorReviewAcknowledged) {
+      errors.push('Confirm the zero-moderator-review acknowledgement before publishing an admin instant competition.');
+    }
+  } else if (!input.reviewerId || input.reviewerId === input.creatorId) {
     errors.push('An independent reviewer different from the creator must be appointed.');
   }
 
@@ -83,13 +91,25 @@ export function validateQuizDraft(input: QuizDraftValidationInput): ValidationRe
     );
   }
 
-  const minLeadMs = BRAND_CONFIG.platformRules.registrationCutoffHoursBeforeStart * 60 * 60 * 1000;
-  if (input.startTimeMs <= now + minLeadMs) {
-    errors.push('Quiz start time must be more than 24 hours in the future.');
-  }
+  if (isInstant) {
+    if (input.startTimeMs < now + 60_000) {
+      errors.push('Scheduled start time must be at least 1 minute in the future.');
+    }
+    if (input.closingTimeMs !== undefined && input.closingTimeMs <= input.startTimeMs) {
+      errors.push('Closing time must be after the scheduled start time.');
+    }
+    if (input.entryFeeMinor !== 0) {
+      errors.push('Admin instant competitions must be free to enter.');
+    }
+  } else {
+    const minLeadMs = BRAND_CONFIG.platformRules.registrationCutoffHoursBeforeStart * 60 * 60 * 1000;
+    if (input.startTimeMs <= now + minLeadMs) {
+      errors.push('Quiz start time must be more than 24 hours in the future.');
+    }
 
-  if (input.registrationDeadlineMs > input.startTimeMs - minLeadMs) {
-    errors.push('Registration deadline must be at least 24 hours before quiz start time.');
+    if (input.registrationDeadlineMs > input.startTimeMs - minLeadMs) {
+      errors.push('Registration deadline must be at least 24 hours before quiz start time.');
+    }
   }
 
   if (

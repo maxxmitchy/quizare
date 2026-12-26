@@ -3,7 +3,7 @@ import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Clock3, LoaderCircle, 
 import { formatMinorCurrency } from "../config/brand";
 import { PageBreadcrumb } from "./PageBreadcrumb";
 import { useQuizare } from "../services/QuizareContext";
-import type { QuizStatus } from "../types/domain";
+import type { InstantCompetitionWinner, QuizStatus } from "../types/domain";
 import { canAccessPlatformOversight } from "../domain/view-access";
 import {
   closeCompetitionForResults, fetchMyResults, fetchMyChallengeDisputes, fetchResultReviewWorkspace, submitFairPlayAppealThroughApi, submitChallengeDispute,
@@ -25,6 +25,8 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
   const [leaderboardCursor, setLeaderboardCursor] = useState<string | null>(null);
   const [leaderboardCount, setLeaderboardCount] = useState(0);
   const [myPublishedEntry, setMyPublishedEntry] = useState<ApiLeaderboardEntry | null>(null);
+  const [instantWinner, setInstantWinner] = useState<InstantCompetitionWinner | null>(null);
+  const [endedWithoutWinner, setEndedWithoutWinner] = useState(false);
   const [loadingMoreLeaderboard, setLoadingMoreLeaderboard] = useState(false);
   const [myResults, setMyResults] = useState<ApiModerationResult[]>([]);
   const [myDisputes, setMyDisputes] = useState<ApiMyChallengeDispute[]>([]);
@@ -82,11 +84,15 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
         setLeaderboardCursor(board.nextCursor);
         setLeaderboardCount(board.participantCount);
         setMyPublishedEntry(board.myEntry);
+        setInstantWinner(board.instantCompetitionWinner ?? quiz.instantCompetition?.winner ?? null);
+        setEndedWithoutWinner(Boolean(board.endedWithoutWinner));
       } else {
         setLeaderboard([]);
         setLeaderboardCursor(null);
         setLeaderboardCount(0);
         setMyPublishedEntry(null);
+        setInstantWinner(quiz.instantCompetition?.winner ?? null);
+        setEndedWithoutWinner(false);
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to load challenge results.");
@@ -381,7 +387,27 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
           {effectiveStatus === "RESULTS_FINALIZED" && (
             <section className="space-y-4 sm:space-y-5">
               <div className="flex items-center justify-between"><div><p className="type-eyebrow text-[var(--quizare-arena-accent-deep)] dark:text-[var(--quizare-accent-ink)]">RESULTS & RECOGNITION</p><h2 className="mt-1 font-display text-xl font-semibold text-neutral-950 dark:text-white">Final standings</h2></div><span className="rounded-full bg-neutral-100 px-3 py-1.5 text-[11px] font-bold text-neutral-500 dark:bg-neutral-900">{leaderboardCount.toLocaleString()} verified participants</span></div>
-              {leaderboard.length === 0 ? <p className="rounded-xl border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500 dark:border-neutral-700">No published standings are available.</p> : (
+              {instantWinner && (
+                <section data-testid="results-instant-winner-card" aria-label="Confirmed instant competition winner" className="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-5 dark:border-emerald-800/60 dark:bg-emerald-950/25">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-emerald-600 text-white"><Trophy className="h-5 w-5" /></div>
+                      <div>
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Confirmed Winner · First Perfect Completion</p>
+                        <h3 className="mt-1 font-display text-xl font-bold text-neutral-950 dark:text-white">{instantWinner.userName} <span className="text-sm font-normal text-neutral-600 dark:text-neutral-300">@{instantWinner.handle}</span></h3>
+                        <p className="mt-1 text-xs text-neutral-700 dark:text-neutral-200">{instantWinner.correctCount}/{instantWinner.totalQuestions} correct (100%) · {instantWinner.score} points · Confirmed {new Date(instantWinner.confirmedAtMs).toLocaleString()}</p>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+              )}
+              {leaderboard.length === 0 ? (
+                <p data-testid={endedWithoutWinner ? "results-no-winner-notice" : undefined} className="rounded-xl border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500 dark:border-neutral-700">
+                  {endedWithoutWinner
+                    ? "Competition closed — no participant achieved a 100% perfect score."
+                    : "No published standings are available."}
+                </p>
+              ) : (
                 <div className="rounded-[24px] border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)] sm:p-6">
                   <div className="grid grid-cols-3 items-end gap-2 sm:gap-4">
                     {[leaderboard.find((entry) => entry.rank === 2), leaderboard.find((entry) => entry.rank === 1), leaderboard.find((entry) => entry.rank === 3)].map((entry, index) => entry ? (

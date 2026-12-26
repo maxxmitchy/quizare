@@ -1,10 +1,18 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { isLearningLessonId } from "./learning.js";
+import {
+  DEFAULT_INSTANT_WINDOW_DURATION_MS,
+  MAX_INSTANT_WINDOW_DURATION_MS,
+  MIN_INSTANT_START_LEAD_MS,
+  type CompetitionMode,
+  type ReviewMode,
+  type WinnerPolicy,
+} from "./admin-instant-competition.js";
 
 export const QUIZ_STATUSES = [
   "DRAFT", "SUBMITTED_FOR_REVIEW", "REVIEW_IN_PROGRESS", "CHANGES_REQUESTED",
   "APPROVED", "PUBLISHED", "REGISTRATION_OPEN", "REGISTRATION_CLOSED",
-  "LIVE", "COMPLETED", "RESULTS_FINALIZED", "SUSPENDED",
+  "LIVE", "COMPLETED", "RESULTS_FINALIZED", "SUSPENDED", "CANCELLED",
 ] as const;
 export type QuizStatus = typeof QUIZ_STATUSES[number];
 export type ReviewDecision = "APPROVED" | "CHANGES_REQUESTED";
@@ -36,6 +44,7 @@ export interface CreateQuizInput {
   difficulty: "FOUNDATIONAL" | "INTERMEDIATE" | "ADVANCED" | "EXPERT";
   visibility: "PUBLIC" | "PRIVATE";
   startTimeMs: number;
+  closingTimeMs?: number;
   questionTimerSeconds: number;
   entryFeeMinor: number;
   currency: string;
@@ -52,6 +61,10 @@ export interface CreateQuizInput {
   learningTopicIds?: string[];
   submitImmediately?: boolean;
   challengeType?: "STANDARD" | "REWARD";
+  competitionMode?: CompetitionMode;
+  reviewMode?: ReviewMode;
+  winnerPolicy?: WinnerPolicy;
+  zeroModeratorReviewAcknowledged?: boolean;
   rewardChallenge?: { amountMinor: number; currency: string; endsAtMs: number; winnerRule: "FIRST_PERFECT_SCORE" };
 }
 
@@ -140,23 +153,54 @@ const isInt = (value: unknown, min: number, max: number): value is number =>
 const validId = (value: unknown): value is string =>
   typeof value === "string" && /^[a-zA-Z0-9_-]{1,128}$/.test(value);
 
-export function validateCreateQuizInput(raw: unknown, creatorId?: string): Validation<CreateQuizInput> {
+export function validateCreateQuizInput(
+  raw: unknown,
+  creatorId?: string,
+  options?: { isAdmin?: boolean; nowMs?: number },
+): Validation<CreateQuizInput> {
   if (!isRecord(raw)) return { ok: false, message: "A quiz payload is required." };
   const q = raw;
+  const nowMs = options?.nowMs ?? Date.now();
+  const competitionMode: CompetitionMode =
+    q.competitionMode === "ADMIN_INSTANT_COMPETITION" ? "ADMIN_INSTANT_COMPETITION" : "STANDARD";
+  if (q.competitionMode !== undefined && q.competitionMode !== "STANDARD" && q.competitionMode !== "ADMIN_INSTANT_COMPETITION") {
+    return { ok: false, message: "Competition mode is invalid." };
+  }
+  const isInstant = competitionMode === "ADMIN_INSTANT_COMPETITION";
+  if (isInstant) {
+    if (options?.isAdmin !== true) {
+      return { ok: false, message: "Administrator privileges are required to publish a zero-review instant competition." };
+    }
+    if (q.zeroModeratorReviewAcknowledged !== true) {
+      return { ok: false, message: "Confirm the zero-moderator-review acknowledgement before publishing an admin instant competition." };
+    }
+  }
   if (!isText(q.title, 5, 120)) return { ok: false, message: "Quiz title must be between 5 and 120 characters." };
   if (!isText(q.description, 10, 1200)) return { ok: false, message: "Quiz description must be between 10 and 1,200 characters." };
   if (!validId(q.categoryId) || !isText(q.categoryName, 2, 80)) return { ok: false, message: "A valid quiz category is required." };
   if (!(["FOUNDATIONAL", "INTERMEDIATE", "ADVANCED", "EXPERT"] as string[]).includes(String(q.difficulty))) return { ok: false, message: "Invalid difficulty." };
   if (!(["PUBLIC", "PRIVATE"] as string[]).includes(String(q.visibility))) return { ok: false, message: "Invalid visibility." };
-  if (!isInt(q.startTimeMs, Date.now() + 86_400_000 + 1, Number.MAX_SAFE_INTEGER)) return { ok: false, message: "Quiz start time must be more than 24 hours in the future." };
+  if (isInstant) {
+    if (!isInt(q.startTimeMs, nowMs + MIN_INSTANT_START_LEAD_MS, Number.MAX_SAFE_INTEGER)) {
+      return { ok: false, message: "Scheduled UTC start time must be at least 1 minute in the future." };
+    }
+  } else if (!isInt(q.startTimeMs, nowMs + 86_400_000 + 1, Number.MAX_SAFE_INTEGER)) {
+    return { ok: false, message: "Quiz start time must be more than 24 hours in the future." };
+  }
   if (!isInt(q.questionTimerSeconds, 5, 60)) return { ok: false, message: "Question timer must be between 5 and 60 seconds." };
   if (!isInt(q.entryFeeMinor, 0, 10_000_000)) return { ok: false, message: "Entry fee is outside platform limits." };
+  if (isInstant && q.entryFeeMinor !== 0) {
+    return { ok: false, message: "Admin instant competitions must be free to enter while real-money payments are disabled." };
+  }
   if (!isText(q.currency, 3, 6) || !/^[A-Za-z]{3}$/.test(q.currency)) return { ok: false, message: "A valid three-letter currency code is required." };
   if (q.learningTopicIds !== undefined && (!Array.isArray(q.learningTopicIds) || q.learningTopicIds.length > 30 ||
       !q.learningTopicIds.every(validId) || new Set(q.learningTopicIds).size !== q.learningTopicIds.length)) {
     return { ok: false, message: "Choose up to 30 unique, valid challenge topics." };
   }
   if (q.challengeType !== undefined && q.challengeType !== "STANDARD" && q.challengeType !== "REWARD") return { ok: false, message: "Challenge type is invalid." };
+  if (isInstant && q.challengeType === "REWARD") {
+    return { ok: false, message: "Admin instant competitions cannot enable real-money reward payouts." };
+  }
   if (q.challengeType === "REWARD") {
     if (!isRecord(q.rewardChallenge) || !isInt(q.rewardChallenge.amountMinor, 1, 1_000_000_000_000)) return { ok: false, message: "Reward amount must be a positive whole number of minor currency units." };
     if (q.rewardChallenge.currency !== q.currency || typeof q.rewardChallenge.currency !== "string" || !/^[A-Za-z]{3}$/.test(q.rewardChallenge.currency)) return { ok: false, message: "Reward currency must match the challenge currency." };
@@ -166,8 +210,10 @@ export function validateCreateQuizInput(raw: unknown, creatorId?: string): Valid
   } else if (q.rewardChallenge !== undefined && q.rewardChallenge !== null) {
     return { ok: false, message: "Standard quizzes cannot include reward challenge settings." };
   }
-  if (!validId(q.reviewerId)) return { ok: false, message: "An independent reviewer assignment is required." };
-  if (creatorId && q.reviewerId === creatorId) return { ok: false, message: "Creators cannot appoint themselves as reviewer." };
+  if (!isInstant) {
+    if (!validId(q.reviewerId)) return { ok: false, message: "An independent reviewer assignment is required." };
+    if (creatorId && q.reviewerId === creatorId) return { ok: false, message: "Creators cannot appoint themselves as reviewer." };
+  }
   if (!isRecord(q.prizeSplit) || !isInt(q.prizeSplit.firstPercent, 0, 100) || !isInt(q.prizeSplit.secondPercent, 0, 100) || !isInt(q.prizeSplit.thirdPercent, 0, 100)) return { ok: false, message: "Prize split must use whole percentages." };
   const split = q.prizeSplit.firstPercent + q.prizeSplit.secondPercent + q.prizeSplit.thirdPercent;
   if (split !== 100 || q.prizeSplit.firstPercent < q.prizeSplit.secondPercent || q.prizeSplit.secondPercent < q.prizeSplit.thirdPercent) return { ok: false, message: "Prize split must total 100% and descend from first to third place." };
@@ -217,15 +263,44 @@ export function validateCreateQuizInput(raw: unknown, creatorId?: string): Valid
     if (!isText(item.explanation, 0, 4000)) return { ok: false, message: `Question ${i + 1}: explanation is required and must be 4,000 characters or fewer.` };
     if (!isText(item.sourceReference, 1, 280)) return { ok: false, message: `Question ${i + 1}: source reference is required.` };
   }
-  const value = q as unknown as CreateQuizInput;
+  if (isInstant && q.closingTimeMs !== undefined && q.closingTimeMs !== null) {
+    const durationSeconds = calculateQuizDurationSeconds(
+      q.questions.map((item) => (isRecord(item) ? item.timerSeconds : undefined)),
+      q.questionTimerSeconds,
+    );
+    const minClosingMs = Number(q.startTimeMs) + durationSeconds * 1000;
+    const maxClosingMs = Number(q.startTimeMs) + MAX_INSTANT_WINDOW_DURATION_MS;
+    if (!isInt(q.closingTimeMs, minClosingMs, maxClosingMs)) {
+      return {
+        ok: false,
+        message: "Closing time must allow at least one complete sitting after the scheduled start and stay within 30 days.",
+      };
+    }
+  }
+  const value = {
+    ...(q as unknown as CreateQuizInput),
+    competitionMode,
+    ...(isInstant ? {
+      reviewMode: "ADMIN_ZERO_REVIEW" as const,
+      winnerPolicy: "FIRST_PERFECT_COMPLETION" as const,
+      reviewerId: "",
+      reviewerName: "Zero Moderator Review (Admin Instant Publish)",
+    } : {}),
+  };
   return { ok: true, value };
 }
 
 export function createQuizDocument(input: CreateQuizInput, creator: { uid: string; displayName: string }, now: number) {
   const id = `quiz_${randomUUID().replace(/-/g, "")}`;
-  const deadline = input.startTimeMs - 86_400_000;
+  const isInstant = input.competitionMode === "ADMIN_INSTANT_COMPETITION";
   const durationSeconds = calculateQuizDurationSeconds(input.questions.map((question) => question.timerSeconds), input.questionTimerSeconds);
-  const endTimeMs = input.startTimeMs + durationSeconds * 1000;
+  const closingTimeMs = isInstant
+    ? (typeof input.closingTimeMs === "number" && Number.isSafeInteger(input.closingTimeMs)
+      ? input.closingTimeMs
+      : input.startTimeMs + Math.max(durationSeconds * 1000, DEFAULT_INSTANT_WINDOW_DURATION_MS))
+    : input.startTimeMs + durationSeconds * 1000;
+  const deadline = isInstant ? closingTimeMs : input.startTimeMs - 86_400_000;
+  const endTimeMs = closingTimeMs;
   const questions = input.questions.map((question, index) => {
     const questionId = question.id && validId(question.id) ? question.id : `question_${randomUUID().replace(/-/g, "")}`;
     return {
@@ -249,18 +324,41 @@ export function createQuizDocument(input: CreateQuizInput, creator: { uid: strin
     };
   });
   const quiz = {
-    id, challengeType: input.challengeType === "REWARD" ? "REWARD" as const : "STANDARD" as const, rewardChallenge: input.challengeType === "REWARD" ? { quizId: id, creatorId: creator.uid, amountMinor: input.rewardChallenge!.amountMinor, currency: input.rewardChallenge!.currency.toUpperCase(), winnerRule: "FIRST_PERFECT_SCORE" as const, status: input.submitImmediately ? "AWAITING_REVIEW" as const : "DRAFT" as const, fundingStatus: "PENDING" as const, acceptedSubmissionCount: 0, scoredSubmissionCount: 0, endsAtMs: input.rewardChallenge!.endsAtMs } : null, title: input.title.trim(), description: input.description.trim(),
+    id,
+    challengeType: !isInstant && input.challengeType === "REWARD" ? "REWARD" as const : "STANDARD" as const,
+    competitionMode: isInstant ? "ADMIN_INSTANT_COMPETITION" as const : "STANDARD" as const,
+    reviewMode: isInstant ? "ADMIN_ZERO_REVIEW" as const : "MODERATOR_REVIEW" as const,
+    winnerPolicy: isInstant ? "FIRST_PERFECT_COMPLETION" as const : "LEADERBOARD" as const,
+    ...(isInstant ? {
+      instantCompetition: {
+        closingTimeMs,
+        zeroModeratorReviewAcknowledged: true as const,
+        publishedAtMs: now,
+        publishedBy: creator.uid,
+        winner: null,
+        endedWithoutWinnerAtMs: null,
+        cancelledAtMs: null,
+        cancelledBy: null,
+        cancelReason: null,
+      },
+    } : {}),
+    rewardChallenge: !isInstant && input.challengeType === "REWARD" ? { quizId: id, creatorId: creator.uid, amountMinor: input.rewardChallenge!.amountMinor, currency: input.rewardChallenge!.currency.toUpperCase(), winnerRule: "FIRST_PERFECT_SCORE" as const, status: input.submitImmediately ? "AWAITING_REVIEW" as const : "DRAFT" as const, fundingStatus: "PENDING" as const, acceptedSubmissionCount: 0, scoredSubmissionCount: 0, endsAtMs: input.rewardChallenge!.endsAtMs } : null,
+    title: input.title.trim(), description: input.description.trim(),
     categoryId: input.categoryId, categoryName: input.categoryName.trim(),
     difficulty: input.difficulty, visibility: input.visibility,
-    status: input.submitImmediately ? "SUBMITTED_FOR_REVIEW" : "DRAFT",
+    status: isInstant
+      ? ("REGISTRATION_OPEN" as const)
+      : input.submitImmediately ? ("SUBMITTED_FOR_REVIEW" as const) : ("DRAFT" as const),
     creatorId: creator.uid, creatorName: creator.displayName,
-    reviewerId: input.reviewerId, reviewerName: input.reviewerName,
+    reviewerId: isInstant ? "" : input.reviewerId,
+    reviewerName: isInstant ? "Zero Moderator Review (Admin Instant Publish)" : input.reviewerName,
     startTimeMs: input.startTimeMs, registrationDeadlineMs: deadline,
     durationSeconds, endTimeMs,
-    questionTimerSeconds: input.questionTimerSeconds, entryFeeMinor: input.entryFeeMinor,
+    questionTimerSeconds: input.questionTimerSeconds, entryFeeMinor: isInstant ? 0 : input.entryFeeMinor,
     currency: input.currency.toUpperCase(), questionCount: questions.length,
     registeredCount: 0, prizeSplit: input.prizeSplit, scoringConfig: input.scoringConfig,
-    tags: input.tags.map((tag) => tag.trim()), sponsors: (input.sponsors ?? []).map((sponsor) => ({ name: sponsor.name.trim(), ...(sponsor.websiteUrl ? { websiteUrl: sponsor.websiteUrl.trim() } : {}) })), learningCourseIds: [...(input.learningCourseIds ?? [])], learningLessonIds: [...(input.learningLessonIds ?? [])], learningTopicIds: [...(input.learningTopicIds ?? [])], reviewerApproved: false,
+    tags: input.tags.map((tag) => tag.trim()), sponsors: (input.sponsors ?? []).map((sponsor) => ({ name: sponsor.name.trim(), ...(sponsor.websiteUrl ? { websiteUrl: sponsor.websiteUrl.trim() } : {}) })), learningCourseIds: [...(input.learningCourseIds ?? [])], learningLessonIds: [...(input.learningLessonIds ?? [])], learningTopicIds: [...(input.learningTopicIds ?? [])],
+    reviewerApproved: isInstant,
     questionFlags: [], createdAtMs: now, updatedAtMs: now,
   };
   const inviteCode = input.visibility === "PRIVATE" ? randomBytes(9).toString("base64url").slice(0, 12).toUpperCase() : undefined;

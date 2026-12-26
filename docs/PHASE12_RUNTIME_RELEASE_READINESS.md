@@ -313,3 +313,33 @@ The aggregate-only reconciliation snapshot now has a read-only operator entry po
 - Challenge sponsors are now an optional per-challenge field. The creator's People step accepts up to ten sponsor names with optional HTTPS website URLs; trusted server validation rejects malformed names, non-HTTPS links and excessive entries; the canonical quiz document stores the normalized list; public discovery and direct challenge lookup already return the safe challenge document fields; the shared challenge details view renders the sponsor list for both public and invitation-authorized challenge views. Legacy challenges without sponsors remain valid and do not show an empty panel.
 - Sandbox verification: root TypeScript check passed; frontend unit suite passed (9 files, 69 tests); backend TypeScript check passed; focused lifecycle tests passed (30 passed). PostgreSQL integration tests were skipped locally because this sandbox has no `QUIZARE_TEST_DATABASE_URL`; CI's ephemeral PostgreSQL job must provide the authoritative integration result.
 - The broader attempt-finalization orchestration, complete Firestore collection census, provider webhook/reversal contracts, operator alert delivery, live runtime identity, backups/restore, legal/privacy sign-off and free-entry pilot remain open. No infrastructure, billing, production database or Firestore authority changes were made.
+
+
+### Phase 12 engineering completion & ownership matrix — 25 December 2026
+
+**Decision boundary:** Engineering workstreams 1–3 are complete in repository source (`0001`–`0018`), while production runtime, live Firestore census, backup/restore, alerting, legal sign-off and free-entry pilot rehearsal remain Operator/Owner-owned external gates. Production pilot and live-money activation remain **NO-GO**.
+
+#### Completed code-owned engineering deliverables
+
+1. **Administrator preview restoration & isolation:** Restored across drafts, scheduled, live and finalized challenges with reload/back-navigation recovery and strict Firestore + PostgreSQL isolation from official attempts, answers, results, leaderboards, FairPlay, progression and audit ledgers.
+2. **Admin-only Instant-Publish Competition Mode (`ADMIN_INSTANT_COMPETITION`):** Server-enforced admin-only publishing with zero-moderator-review acknowledgement, UTC schedule windows, immediate shareable link (`/quizzes/:quizId`), atomic first-perfect-completion winner finality (`quiz_competition_winners/{quizId}`), public winner UI and explicit `firestore.rules` default-deny coverage. Ordinary creator publishing remains unchanged and live-money payments/payouts remain disabled.
+3. **PostgreSQL isolated engineering parity (`0001`–`0018`):**
+   - Closed attempt-finalization parity gaps: `PostgresAttemptResultFinalizationRepository` now strictly rejects `is_admin_preview` attempts (`ADMIN_PREVIEW_ISOLATED`) and implements atomic `ADMIN_INSTANT_COMPETITION` first-perfect winner finality (`quiz_competition_winners` immutability trigger, `quizzes` status finalization, `member_attempt_progress.quizzes_won` and `instant_competition_audit_events`).
+   - Closed reward settlement adapter gaps: `PostgresRewardSettlementRepository` now implements `recordPrivateBeneficiaryDestination` (`reward_payout_private_destinations`, opaque provider refs + SHA-256 fingerprints, raw bank account numbers rejected) and fail-closed `ingestVerifiedProviderWebhook` (`reward_provider_webhooks`, `signature_verified = true` check constraint, event-ID deduplication, payload-digest conflict rejection and automatic `RECONCILIATION_REQUIRED` routing on amount/currency/reference mismatch). Zero provider network I/O occurs inside SQL transactions.
+   - Wired `admin-instant-competition.test.ts`, `postgres-reward-claim.integration.test.ts` and `postgres-parity-contracts.test.ts` into `backend/package.json`.
+
+#### Explicit separation: Gemini / Code-Owned vs Operator / Owner-Owned
+
+| Gate / Workstream | Owner | Current Status | Blocking Action |
+|---|---|---|---|
+| Admin preview isolation & Admin Instant Competition | Gemini / Code | **Implemented & unit/browser-tested** | Run CI emulator + Playwright suites on `main` |
+| Isolated PostgreSQL schema (`0001`–`0018`) & parity adapters | Gemini / Code | **Implemented & contract-tested** | Run CI ephemeral PostgreSQL 16 integration suite (`QUIZARE_TEST_DATABASE_URL`) |
+| Production topology, AI Studio runtime identity & secret binding | Operator / Owner | **OPEN** | Inspect AI Studio operator console and repeat `npm run smoke:production` with a fresh local token |
+| Deployed `firestore.rules` / `firestore.indexes.json` verification | Operator / Owner | **OPEN** | Compare live `quizare-prod` rules/indexes against repo; deploy updated `firestore.rules` after review |
+| Live read-only production Firestore collection census | Operator / Owner | **OPEN** | Run approved read-only Admin SDK inventory against `quizare-prod` |
+| Managed backup schedule & isolated restore drill | Operator / Owner | **BLOCKED** | Approve billing/cost, enable schedule, restore READY backup into non-default DB |
+| Monitoring, alert delivery & scheduler identity | Operator / Owner | **BLOCKED** | Approve channel/cost, apply `ops/monitoring`, verify test alert delivery |
+| Legal / privacy / Nigerian NDPA & GAID sign-off | Operator / Counsel | **BLOCKED** | Obtain dated written counsel + business sign-off |
+| 4-account witnessed free-entry pilot rehearsal | Operator / Owner | **NOT RUN** | Execute 4-role pilot and sign GO/NO-GO decision record |
+| Dedicated VPS + PostgreSQL cutover | Operator / Owner | **NOT AUTHORIZED** | Complete remaining Firestore-coupled domain adapters, live census, costed VPS plan and staged cutover rehearsal |
+

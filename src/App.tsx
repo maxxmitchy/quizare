@@ -7,6 +7,7 @@ import { Navbar } from './components/Navbar';
 import { LearnStudioPanel } from './components/LearnStudioPanel';
 import { AuthModal } from './components/AuthModal';
 import { canAccessProtectedView, PROTECTED_APP_VIEWS, type ProtectedAppView } from './domain/view-access';
+import { hasAdminRole } from './domain/auth-claims';
 const LearningView = React.lazy(() => import('./components/upshift/LearnView').then((module) => ({ default: module.LearnView })));
 const HomeView = React.lazy(() => import('./components/HomeView').then((module) => ({ default: module.HomeView })));
 const DiscoveryView = React.lazy(() => import('./components/DiscoveryView').then((module) => ({ default: module.DiscoveryView })));
@@ -34,7 +35,7 @@ const QuizareShell: React.FC = () => {
       })
     : null;
   const isAdminPreview = activeView === 'live-arena' && Boolean(
-    currentUser?.roles.includes('ADMIN') && quizzes.some((quiz) => quiz.id === selectedQuizId),
+    selectedQuizId && hasAdminRole(currentUser?.roles),
   );
   const hasLiveRegistration = activeView !== 'live-arena' || isAdminPreview || registrations.some(
     (registration) => registration.quizId === selectedQuizId && registration.userId === currentUser?.uid,

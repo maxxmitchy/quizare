@@ -114,12 +114,15 @@ The release record must include:
 - named decision owners and timestamp;
 - explicit GO or NO-GO with unresolved risks.
 
-## 9. Current status
+## 9. Current status (updated 25 December 2026)
 
-- Current application datastore: Firestore.
-- Current interim runtime: Google AI Studio full-stack.
-- PostgreSQL relational model: draft documented; SQL migrations 0001–0006 cover staging, learning progress, progression, quiz attempt/answer records, initial result publication and moderator result governance.
-- PostgreSQL adapters: implemented for learning progress, progression award processing and attempt-answer submission. A bounded result-publication service/adapter and integration suite are implemented on an isolated feature branch. A result-governance service and PostgreSQL adapter now cover moderator clear/disqualify decisions, version-guarded tie-breaks and append-only decision events; both remain isolated from the Firestore runtime. Its cursor accounts for all staged results, including disqualified results, while leaderboard rows include verified participants only. Result preparation, Firestore route orchestration and other domains remain Firestore-coupled.
-- Versioned SQL migrations and the checksummed migration runner: applied and tested against ephemeral PostgreSQL in CI. Raw export/validation/staging, manifest reconciliation, staging-only rollback and custom-format backup/isolated-restore commands are implemented and typechecked, but have not been executed against a real database; no real backup/restore or production export has been performed.
-- Live collection census: pending owner-approved source inspection.
-- Production data export/import, dual-write and cutover: not authorized.
+- **Current application datastore:** Firestore (sole production authority; zero dual writes; zero production traffic routed to PostgreSQL).
+- **Current interim runtime:** Google AI Studio full-stack same-origin runtime.
+- **PostgreSQL relational schema:** Versioned, checksummed SQL migrations **`0001`–`0018`** cover migration staging, learning progress, progression awards, quiz attempts/answers/preview isolation, result publication and governance, FairPlay disputes/appeals, quiz registrations, reward funding and reconciliation leases, attempt-start and finalization side effects (FairPlay, progression, reward claims, Admin Instant Competition immutable `quiz_competition_winners`), payout beneficiary identity, challenge sponsors, private payout destination refs (`reward_payout_private_destinations`) and fail-closed signed provider webhook deduplication (`reward_provider_webhooks`).
+- **PostgreSQL adapters & tests (Code-Owned):** Paired and engineering adapters exist for learning progress, progression awards, attempt start/answer/finalization, result publication/governance/disputes, quiz registrations, challenge sponsors, reward funding/settlement/reconciliation observability, plus unit contract tests (`postgres-parity-contracts.test.ts`) and CI ephemeral PostgreSQL 16 integration suites (`QUIZARE_TEST_DATABASE_URL`). Identity/roles, quiz authoring/review, Learn Studio, Master Question Library and notifications remain Firestore-only and must be extracted before any full-application cutover.
+- **Operator / Owner-Owned prerequisites still open:**
+  1. Owner-approved read-only live production Firestore collection census.
+  2. Domain importers mapping `migration_staging_documents` into normalized relational tables with full reconciliation proofs.
+  3. Costed and approved VPS/domain/TLS/encrypted off-host backup/monitoring plan and real isolated restore drill (`RPO`/`RTO` recorded).
+  4. Written legal/privacy/NDPA sign-off and witnessed maintenance-window cutover/rollback rehearsal.
+- **Production data export/import, dual-write, live-money payments/payouts and cutover:** **NOT AUTHORIZED (NO-GO).**

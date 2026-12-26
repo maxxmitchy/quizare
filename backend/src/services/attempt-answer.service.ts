@@ -82,9 +82,22 @@ export class AttemptAnswerService {
         transaction.getQuestion(attempt.quizId, questionId),
       ]);
       const nowMs = this.now();
+      const isInstantCompetition = quiz?.competitionMode === "ADMIN_INSTANT_COMPETITION";
+      if (!attempt.isAdminPreview && isInstantCompetition) {
+        if (quiz?.status === "CANCELLED") {
+          throw new AttemptAnswerError("This competition has been cancelled.", "COMPETITION_CANCELLED", 409);
+        }
+        if (quiz?.instantCompetition?.hasWinner || quiz?.status === "RESULTS_FINALIZED") {
+          throw new AttemptAnswerError("This competition has closed because a verified first-perfect-score winner has already been confirmed.", "COMPETITION_ALREADY_WON", 409);
+        }
+      }
       if (attempt.quizEndsAtMs !== null && Number.isFinite(attempt.quizEndsAtMs) && nowMs >= attempt.quizEndsAtMs) {
         await transaction.updateAttempt(attempt.id, { status: "EXPIRED", expiredAtMs: nowMs }, attempt.isAdminPreview);
-        if (!attempt.isAdminPreview && quiz?.status === "LIVE") {
+        const instantClosingTimeMs = quiz?.instantCompetition?.closingTimeMs;
+        const shouldCloseQuiz = !attempt.isAdminPreview && quiz?.status === "LIVE" && (
+          !isInstantCompetition || (instantClosingTimeMs !== undefined && nowMs >= instantClosingTimeMs)
+        );
+        if (shouldCloseQuiz) {
           await transaction.updateQuiz(attempt.quizId, { status: "COMPLETED", completedAtMs: nowMs });
         }
         return { expired: true, accepted: false, complete: true, nextQuestionIndex: index };

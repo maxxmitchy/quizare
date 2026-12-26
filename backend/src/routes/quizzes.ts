@@ -12,6 +12,15 @@ import {
 } from "../domain/quiz-lifecycle.js";
 import { MasterQuestionStore } from "../repositories/master-question-store.js";
 import { canCreateOrActivateRewardChallenges } from "../domain/reward-challenges.js";
+import {
+  canAdminCancelInstantCompetition,
+  canAdminEditInstantCompetition,
+  isAdminInstantCompetition,
+  MAX_INSTANT_WINDOW_DURATION_MS,
+  MIN_INSTANT_START_LEAD_MS,
+  resolveInstantCompetitionClosingTimeMs,
+  toPublicInstantWinner,
+} from "../domain/admin-instant-competition.js";
 import { isLearningLessonId } from "../domain/learning.js";
 import { getPublishedCourse } from "../domain/curriculum.js";
 import { readInBatches } from "../domain/firestore-queries.js";
@@ -251,9 +260,14 @@ quizzesRouter.post("/", asyncRoute(async (req, res) => {
     }
     throw error;
   }
-  const validation = validateCreateQuizInput(normalizedBody, user.uid);
+  const requestedInstant = isRecord(normalizedBody) && normalizedBody.competitionMode === "ADMIN_INSTANT_COMPETITION";
+  if (requestedInstant && !user.isAdmin) {
+    return fail(res, 403, "ADMIN_REQUIRED", "Only verified platform administrators can publish zero-review instant competitions.");
+  }
+  const validation = validateCreateQuizInput(normalizedBody, user.uid, { isAdmin: user.isAdmin });
   if (!validation.ok) return fail(res, 400, "INVALID_QUIZ", validation.message);
   const input = validation.value;
+  const isInstant = input.competitionMode === "ADMIN_INSTANT_COMPETITION";
   const learnReferenceError = await validatePublishedLearnReferences(input.learningCourseIds ?? [], input.learningLessonIds ?? []);
   if (learnReferenceError) return fail(res, 400, "INVALID_LEARNING_LINKS", learnReferenceError);
   const topicReferenceError = await validatePublishedTopicReferences(input.learningTopicIds ?? []);
@@ -261,35 +275,48 @@ quizzesRouter.post("/", asyncRoute(async (req, res) => {
   if (input.challengeType === "REWARD" && !canCreateOrActivateRewardChallenges(process.env)) {
     return fail(res, 503, "REWARD_CHALLENGES_DISABLED", "Reward Challenges are not enabled in this environment. New reward challenges are restricted to approved non-production testing.");
   }
-  if (input.reviewerId === user.uid) return fail(res, 400, "CONFLICT_OF_INTEREST", "Creators cannot appoint themselves as reviewer.");
+  if (!isInstant && input.reviewerId === user.uid) return fail(res, 400, "CONFLICT_OF_INTEREST", "Creators cannot appoint themselves as reviewer.");
   let reviewerProfile: FirebaseFirestore.DocumentData | undefined;
   let categoryData: FirebaseFirestore.DocumentData | undefined;
   try {
-    const [creatorSnapshot, reviewerSnapshot, categorySnapshot, reviewerAuth, reviewerRoleAssignment] = await Promise.all([
-      adminDb.collection("users").doc(user.uid).get(),
-      adminDb.collection("users").doc(input.reviewerId).get(),
-      adminDb.collection("categories").doc(input.categoryId).get(),
-      adminAuth.getUser(input.reviewerId),
-      adminDb.collection("role_assignments").doc(input.reviewerId).get(),
-    ]);
-    if (!creatorSnapshot.exists) return fail(res, 422, "CREATOR_PROFILE_MISSING", "Complete your QUIZARE profile before creating a competition.");
-    if (creatorSnapshot.data()?.suspended === true) return fail(res, 403, "ACCOUNT_SUSPENDED", "Suspended accounts cannot create competitions.");
-    if (!reviewerSnapshot.exists) return fail(res, 422, "REVIEWER_NOT_FOUND", "The independent reviewer must be a registered QUIZARE member.");
-    const assignedRoles = reviewerRoleAssignment.data()?.roles;
-    const authRoles = reviewerAuth.customClaims?.roles;
-    if (reviewerAuth.disabled || !reviewerAuth.emailVerified
-      || !Array.isArray(assignedRoles) || !assignedRoles.includes("REVIEWER")
-      || !Array.isArray(authRoles) || !authRoles.includes("REVIEWER")) {
-      return fail(res, 422, "REVIEWER_NOT_ELIGIBLE", "Choose an active, email-verified member with the platform REVIEWER role.");
+    if (isInstant) {
+      const [creatorSnapshot, categorySnapshot] = await Promise.all([
+        adminDb.collection("users").doc(user.uid).get(),
+        adminDb.collection("categories").doc(input.categoryId).get(),
+      ]);
+      if (!creatorSnapshot.exists) return fail(res, 422, "CREATOR_PROFILE_MISSING", "Complete your QUIZARE profile before creating a competition.");
+      if (creatorSnapshot.data()?.suspended === true) return fail(res, 403, "ACCOUNT_SUSPENDED", "Suspended accounts cannot create competitions.");
+      if (!categorySnapshot.exists || categorySnapshot.data()?.moderationStatus !== "APPROVED") return fail(res, 422, "CATEGORY_NOT_APPROVED", "Choose an approved category before publishing this competition.");
+      categoryData = categorySnapshot.data();
+    } else {
+      const [creatorSnapshot, reviewerSnapshot, categorySnapshot, reviewerAuth, reviewerRoleAssignment] = await Promise.all([
+        adminDb.collection("users").doc(user.uid).get(),
+        adminDb.collection("users").doc(input.reviewerId).get(),
+        adminDb.collection("categories").doc(input.categoryId).get(),
+        adminAuth.getUser(input.reviewerId),
+        adminDb.collection("role_assignments").doc(input.reviewerId).get(),
+      ]);
+      if (!creatorSnapshot.exists) return fail(res, 422, "CREATOR_PROFILE_MISSING", "Complete your QUIZARE profile before creating a competition.");
+      if (creatorSnapshot.data()?.suspended === true) return fail(res, 403, "ACCOUNT_SUSPENDED", "Suspended accounts cannot create competitions.");
+      if (!reviewerSnapshot.exists) return fail(res, 422, "REVIEWER_NOT_FOUND", "The independent reviewer must be a registered QUIZARE member.");
+      const assignedRoles = reviewerRoleAssignment.data()?.roles;
+      const authRoles = reviewerAuth.customClaims?.roles;
+      if (reviewerAuth.disabled || !reviewerAuth.emailVerified
+        || !Array.isArray(assignedRoles) || !assignedRoles.includes("REVIEWER")
+        || !Array.isArray(authRoles) || !authRoles.includes("REVIEWER")) {
+        return fail(res, 422, "REVIEWER_NOT_ELIGIBLE", "Choose an active, email-verified member with the platform REVIEWER role.");
+      }
+      reviewerProfile = reviewerSnapshot.data();
+      if (reviewerProfile?.suspended === true) return fail(res, 422, "REVIEWER_SUSPENDED", "Suspended members cannot be appointed as reviewers.");
+      if (!categorySnapshot.exists || categorySnapshot.data()?.moderationStatus !== "APPROVED") return fail(res, 422, "CATEGORY_NOT_APPROVED", "Choose an approved category before saving this quiz.");
+      categoryData = categorySnapshot.data();
     }
-    reviewerProfile = reviewerSnapshot.data();
-    if (reviewerProfile?.suspended === true) return fail(res, 422, "REVIEWER_SUSPENDED", "Suspended members cannot be appointed as reviewers.");
-    if (!categorySnapshot.exists || categorySnapshot.data()?.moderationStatus !== "APPROVED") return fail(res, 422, "CATEGORY_NOT_APPROVED", "Choose an approved category before saving this quiz.");
-    categoryData = categorySnapshot.data();
   } catch {
     return fail(res, 503, "REFERENCE_LOOKUP_FAILED", "Unable to verify quiz category and appointed members. Please retry.");
   }
-  input.reviewerName = typeof reviewerProfile?.displayName === "string" ? reviewerProfile.displayName : "Independent Reviewer";
+  if (!isInstant) {
+    input.reviewerName = typeof reviewerProfile?.displayName === "string" ? reviewerProfile.displayName : "Independent Reviewer";
+  }
   if (input.categoryId !== "cat-custom" && typeof categoryData?.name === "string") input.categoryName = categoryData.name;
   const { quiz, questions, inviteCode } = createQuizDocument(input, user, Date.now());
   const batch = adminDb.batch();
@@ -312,17 +339,140 @@ quizzesRouter.post("/", asyncRoute(async (req, res) => {
     });
   }
   batch.create(adminDb.collection("audit_logs").doc(), {
-    actorId: user.uid, actorName: user.displayName, action: input.submitImmediately ? "QUIZ_SUBMITTED_FOR_REVIEW" : "QUIZ_DRAFT_SAVED",
-    targetId: quiz.id, summary: `Created "${quiz.title}".`, createdAt: FieldValue.serverTimestamp(),
+    actorId: user.uid,
+    actorName: user.displayName,
+    action: isInstant
+      ? "ADMIN_INSTANT_COMPETITION_PUBLISHED"
+      : input.submitImmediately ? "QUIZ_SUBMITTED_FOR_REVIEW" : "QUIZ_DRAFT_SAVED",
+    targetId: quiz.id,
+    summary: isInstant
+      ? `Administrator published instant zero-review first-perfect-score competition "${quiz.title}" scheduled for ${new Date(quiz.startTimeMs).toISOString()}.`
+      : `Created "${quiz.title}".`,
+    createdAt: FieldValue.serverTimestamp(),
   });
-  if (input.submitImmediately) {
+  if (!isInstant && input.submitImmediately) {
     batch.create(adminDb.collection("quiz_reviews").doc(quiz.id), {
       id: quiz.id, quizId: quiz.id, reviewerId: input.reviewerId,
       decision: "IN_PROGRESS", summaryNote: "", questionSetRevision: 1, updatedAt: FieldValue.serverTimestamp(),
     });
   }
   await batch.commit();
-  return res.status(201).json({ quiz: { ...quiz, questionSetRevision: 1, ...(inviteCode ? { inviteCode } : {}) }, message: input.submitImmediately ? "Quiz submitted for independent review." : "Quiz draft saved." });
+  return res.status(201).json({
+    quiz: { ...quiz, questionSetRevision: 1, ...(inviteCode ? { inviteCode } : {}) },
+    ...(isInstant ? { sharePath: `/quizzes/${quiz.id}` } : {}),
+    message: isInstant
+      ? "Admin instant competition published immediately with zero moderator review."
+      : input.submitImmediately ? "Quiz submitted for independent review." : "Quiz draft saved.",
+  });
+}));
+
+quizzesRouter.patch("/:quizId/instant-competition", asyncRoute(async (req, res) => {
+  const user = actor(req);
+  if (!user.uid || !user.emailVerified) return fail(res, 403, "EMAIL_VERIFICATION_REQUIRED", "Verify your email before editing a competition.");
+  if (!user.isAdmin) return fail(res, 403, "ADMIN_REQUIRED", "Only administrators can edit an admin instant competition.");
+  const quizId = String(req.params.quizId ?? "");
+  const quizRef = adminDb.collection("quizzes").doc(quizId);
+  const nowMs = Date.now();
+  const nextTitle = typeof req.body?.title === "string" ? req.body.title.trim() : undefined;
+  const nextDescription = typeof req.body?.description === "string" ? req.body.description.trim() : undefined;
+  const nextStartTimeMs = req.body?.startTimeMs !== undefined ? Number(req.body.startTimeMs) : undefined;
+  const nextClosingTimeMs = req.body?.closingTimeMs !== undefined ? Number(req.body.closingTimeMs) : undefined;
+  if (nextTitle !== undefined && (nextTitle.length < 5 || nextTitle.length > 120)) {
+    return fail(res, 400, "INVALID_QUIZ", "Quiz title must be between 5 and 120 characters.");
+  }
+  if (nextDescription !== undefined && (nextDescription.length < 10 || nextDescription.length > 1200)) {
+    return fail(res, 400, "INVALID_QUIZ", "Quiz description must be between 10 and 1,200 characters.");
+  }
+
+  const updated = await adminDb.runTransaction(async (tx) => {
+    const [snap, officialAttempts] = await Promise.all([
+      tx.get(quizRef),
+      tx.get(adminDb.collection("quiz_attempts").where("quizId", "==", quizId).limit(1)),
+    ]);
+    if (!snap.exists) throw Object.assign(new Error("Competition not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
+    const quiz = snap.data()!;
+    if (!isAdminInstantCompetition(quiz)) {
+      throw Object.assign(new Error("This endpoint applies only to administrator instant competitions."), { status: 409, code: "NOT_INSTANT_COMPETITION" });
+    }
+    if (!canAdminEditInstantCompetition(quiz, user.isAdmin, nowMs, !officialAttempts.empty)) {
+      throw Object.assign(new Error("This instant competition can no longer be edited because it has started, has official attempts, or is closed."), { status: 409, code: "INSTANT_COMPETITION_LOCKED" });
+    }
+    const startTimeMs = nextStartTimeMs !== undefined ? nextStartTimeMs : Number(quiz.startTimeMs);
+    if (!Number.isSafeInteger(startTimeMs) || startTimeMs < nowMs + MIN_INSTANT_START_LEAD_MS) {
+      throw Object.assign(new Error("Scheduled UTC start time must be at least 1 minute in the future."), { status: 400, code: "INVALID_SCHEDULE" });
+    }
+    const durationSeconds = Math.max(5, Number(quiz.durationSeconds ?? Number(quiz.questionCount ?? 1) * Number(quiz.questionTimerSeconds ?? 15)));
+    const closingTimeMs = nextClosingTimeMs !== undefined ? nextClosingTimeMs : Math.max(resolveInstantCompetitionClosingTimeMs(quiz), startTimeMs + durationSeconds * 1000);
+    if (!Number.isSafeInteger(closingTimeMs) || closingTimeMs < startTimeMs + durationSeconds * 1000 || closingTimeMs > startTimeMs + MAX_INSTANT_WINDOW_DURATION_MS) {
+      throw Object.assign(new Error("Closing time must allow at least one complete sitting after the scheduled start and stay within 30 days."), { status: 400, code: "INVALID_SCHEDULE" });
+    }
+    const patch: Record<string, unknown> = {
+      ...(nextTitle !== undefined ? { title: nextTitle } : {}),
+      ...(nextDescription !== undefined ? { description: nextDescription } : {}),
+      startTimeMs,
+      registrationDeadlineMs: closingTimeMs,
+      endTimeMs: closingTimeMs,
+      "instantCompetition.closingTimeMs": closingTimeMs,
+      updatedAt: FieldValue.serverTimestamp(),
+      updatedAtMs: nowMs,
+    };
+    tx.update(quizRef, patch);
+    tx.create(adminDb.collection("audit_logs").doc(), {
+      actorId: user.uid,
+      actorName: user.displayName,
+      action: "ADMIN_INSTANT_COMPETITION_UPDATED",
+      targetId: quizId,
+      summary: `Updated admin instant competition schedule (${new Date(startTimeMs).toISOString()} – ${new Date(closingTimeMs).toISOString()}).`,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    return {
+      ...quizFromDoc(quiz),
+      ...(nextTitle !== undefined ? { title: nextTitle } : {}),
+      ...(nextDescription !== undefined ? { description: nextDescription } : {}),
+      startTimeMs,
+      registrationDeadlineMs: closingTimeMs,
+      endTimeMs: closingTimeMs,
+      instantCompetition: { ...(quiz.instantCompetition ?? {}), closingTimeMs },
+      updatedAtMs: nowMs,
+    };
+  });
+  return res.json({ quiz: updated, message: "Instant competition updated." });
+}));
+
+quizzesRouter.post("/:quizId/cancel", asyncRoute(async (req, res) => {
+  const user = actor(req);
+  if (!user.uid || !user.emailVerified) return fail(res, 403, "EMAIL_VERIFICATION_REQUIRED", "Verify your email before cancelling a competition.");
+  if (!user.isAdmin) return fail(res, 403, "ADMIN_REQUIRED", "Only administrators can cancel an admin instant competition.");
+  const quizId = String(req.params.quizId ?? "");
+  const reason = typeof req.body?.reason === "string" ? req.body.reason.trim().slice(0, 500) : "";
+  if (reason.length < 5) return fail(res, 400, "CANCEL_REASON_REQUIRED", "Provide a short cancellation reason (at least 5 characters).");
+  const quizRef = adminDb.collection("quizzes").doc(quizId);
+  const nowMs = Date.now();
+  await adminDb.runTransaction(async (tx) => {
+    const snap = await tx.get(quizRef);
+    if (!snap.exists) throw Object.assign(new Error("Competition not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
+    const quiz = snap.data()!;
+    if (!canAdminCancelInstantCompetition(quiz, user.isAdmin)) {
+      throw Object.assign(new Error("This competition cannot be cancelled in its current state."), { status: 409, code: "CANNOT_CANCEL_COMPETITION" });
+    }
+    tx.update(quizRef, {
+      status: "CANCELLED",
+      "instantCompetition.cancelledAtMs": nowMs,
+      "instantCompetition.cancelledBy": user.uid,
+      "instantCompetition.cancelReason": reason,
+      updatedAt: FieldValue.serverTimestamp(),
+      updatedAtMs: nowMs,
+    });
+    tx.create(adminDb.collection("audit_logs").doc(), {
+      actorId: user.uid,
+      actorName: user.displayName,
+      action: "ADMIN_INSTANT_COMPETITION_CANCELLED",
+      targetId: quizId,
+      summary: `Cancelled admin instant competition "${String(quiz.title ?? quizId)}": ${reason}`,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+  });
+  return res.json({ status: "CANCELLED", message: "Competition cancelled." });
 }));
 
 quizzesRouter.get("/mine", asyncRoute(async (req, res) => {
@@ -942,9 +1092,23 @@ quizzesRouter.post("/:quizId/register", asyncRoute(async (req, res) => {
         throw Object.assign(new Error("A valid private invitation code is required."), { status: 403, code: "INVITATION_INVALID" });
       }
     }
-    const enforcedRegistrationDeadlineMs = computeEnforcedRegistrationDeadline(quiz.startTimeMs, quiz.registrationDeadlineMs);
-    if (quiz.status !== "REGISTRATION_OPEN" || enforcedRegistrationDeadlineMs <= Date.now() || Number(quiz.startTimeMs) <= Date.now()) {
-      throw Object.assign(new Error("Registration is closed for this competition."), { status: 409, code: "REGISTRATION_CLOSED" });
+    const nowMs = Date.now();
+    if (isAdminInstantCompetition(quiz)) {
+      const closingTimeMs = resolveInstantCompetitionClosingTimeMs(quiz);
+      if (quiz.status === "CANCELLED" || quiz.instantCompetition?.cancelledAtMs) {
+        throw Object.assign(new Error("This competition has been cancelled."), { status: 409, code: "COMPETITION_CANCELLED" });
+      }
+      if (toPublicInstantWinner(quiz.instantCompetition?.winner)) {
+        throw Object.assign(new Error("A verified winner has already completed this competition with a perfect score."), { status: 409, code: "COMPETITION_ALREADY_WON" });
+      }
+      if (!["REGISTRATION_OPEN", "LIVE"].includes(String(quiz.status)) || closingTimeMs <= nowMs) {
+        throw Object.assign(new Error("Registration is closed for this competition."), { status: 409, code: "REGISTRATION_CLOSED" });
+      }
+    } else {
+      const enforcedRegistrationDeadlineMs = computeEnforcedRegistrationDeadline(quiz.startTimeMs, quiz.registrationDeadlineMs);
+      if (quiz.status !== "REGISTRATION_OPEN" || enforcedRegistrationDeadlineMs <= nowMs || Number(quiz.startTimeMs) <= nowMs) {
+        throw Object.assign(new Error("Registration is closed for this competition."), { status: 409, code: "REGISTRATION_CLOSED" });
+      }
     }
     if (Number(quiz.entryFeeMinor) > 0) {
       throw Object.assign(new Error("Paid registration is not available yet. No payment has been taken."), { status: 409, code: "PAID_REGISTRATION_UNAVAILABLE" });
@@ -953,7 +1117,6 @@ quizzesRouter.post("/:quizId/register", asyncRoute(async (req, res) => {
       throw Object.assign(new Error("This competition has an invalid entry fee."), { status: 422, code: "INVALID_ENTRY_FEE" });
     }
 
-    const nowMs = Date.now();
     const userName = typeof profileSnapshot.data()?.displayName === "string" ? profileSnapshot.data()!.displayName : user.displayName;
     tx.create(registrationRef, {
       id: registrationId,

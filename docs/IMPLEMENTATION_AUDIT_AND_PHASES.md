@@ -1080,3 +1080,41 @@ Quality Gate run [50368590837](https://github.com/maxxmitchy/quizare/actions/run
 - Added real-PostgreSQL integration coverage that replays the original payout PENDING→PROCESSING event after the payout has advanced to PAID and asserts that the aggregate remains PAID. Commits: `2fcce8ec28ed68c8e1931526bd5f492392fe0416` and `980de1b9aa86fae8612083b91a783c39df32797e`.
 - The audit history preceding the migration progress note was restored from the unmodified parent document after a documentation-editing issue. The full prior phase history and verification notes are retained.
 - CI for the corrected final head must complete before this settlement slice is considered accepted; no test result is inferred from the source change alone.
+
+---
+
+## Production Engineering Completion Update — 25 December 2026
+
+**Authority & release boundary:** Firestore remains the production datastore and source of truth. No dual writes, production traffic redirection, real-money payment/payout activation, billing enablement or infrastructure provisioning occurred. External free-entry pilot and Reward Challenge live-money decisions remain **NO-GO** pending Operator/Owner gates.
+
+### 1. Administrator Quiz Participation / Preview Restored (Workstream 1)
+
+- Restored isolated administrator preview across drafts, scheduled, live and finalized quizzes while keeping preview sessions strictly separated from official participant attempts, answers, results, leaderboards, rewards, FairPlay cases, member progression, audit logs and quiz documents.
+- Added reload/back-navigation preview session recovery (`src/domain/admin-preview-session.ts`), claim/profile role normalization (`src/domain/auth-claims.ts`), visible preview mode banner in `TrustedLiveArenaView.tsx` and explicit `ADMIN_PREVIEW_ISOLATED` guard in both Firestore (`attempt-result-finalization.service.ts`) and PostgreSQL (`PostgresAttemptResultFinalizationRepository`).
+- Added unit tests (`src/domain/auth-claims.spec.ts`, `src/domain/admin-preview-session.spec.ts`, `backend/src/domain/admin-preview.test.ts`) and emulator-backed E2E spec (`e2e/admin-preview.spec.ts`).
+
+### 2. Admin-Only Instant-Publish Competition Mode (Workstream 2)
+
+- Implemented `ADMIN_INSTANT_COMPETITION` (`reviewMode: "ADMIN_ZERO_REVIEW"`, `winnerPolicy: "FIRST_PERFECT_COMPLETION"`) strictly gated to verified platform administrators on the trusted server (`backend/src/domain/admin-instant-competition.ts`, `backend/src/routes/quizzes.ts`, `backend/src/routes/attempts.ts`, `backend/src/routes/results.ts`, `backend/src/routes/discovery.ts`). Ordinary creator quizzes remain strictly bound to independent reviewer approval (`MODERATOR_REVIEW`).
+- Supports immediate publication with explicit zero-moderator-review acknowledgement, UTC start and optional closing times, shareable public link (`/quizzes/:quizId`), post-publication confirmation + copy link + pre-start schedule editing + cancellation controls in `CreatorWorkspace.tsx` and `QuizDetailsView.tsx`.
+- Enforces server-side UTC windows and atomic single-winner finality via Firestore `tx.create` on `quiz_competition_winners/{quizId}` with deterministic tie-breaking (`comparePerfectCompletionCandidates`) and idempotent retries. Public winner details render on `QuizDetailsView.tsx` and `TrustedResultsLeaderboardView.tsx`.
+- Hardened `firestore.rules` with explicit default-deny (`allow read, write: if false;`) rules for `quiz_competition_winners`, `quiz_preview_attempts`, `quiz_preview_answers` and `sponsor_logo_uploads`.
+- Added backend and frontend unit suites (`backend/src/domain/admin-instant-competition.test.ts`, `src/domain/admin-instant-competition.spec.ts`) plus route-mocked and emulator-backed Playwright specs (`e2e/admin-instant-competition.spec.ts`, `e2e/admin-instant-competition-e2e.spec.ts`).
+
+### 3. Isolated PostgreSQL Parity Through Migration 0018 (Workstream 3)
+
+- Audited migrations `0001`–`0017` and added additive, idempotent migration `0018_instant_competition_and_reward_settlement_parity.sql`:
+  - `quizzes` instant-competition columns (`competition_mode`, `review_mode`, `winner_policy`, `instant_competition`) and `member_attempt_progress.quizzes_won`.
+  - Immutable `quiz_competition_winners` table (`PRIMARY KEY (quiz_id)` + `BEFORE UPDATE OR DELETE` trigger) and append-only `instant_competition_audit_events`.
+  - Isolated `reward_payout_private_destinations` table (opaque provider recipient refs + SHA-256 fingerprint only; rejects raw bank account numbers).
+  - Append-only, fail-closed `reward_provider_webhooks` table (`CHECK (signature_verified = true)` + `BEFORE UPDATE OR DELETE` trigger) and expanded `reward_financial_events.subsystem` (`FUNDING`, `PAYOUT`, `REFUND`).
+- Extended `PostgresAttemptResultFinalizationRepository` (admin-preview rejection + atomic `ON CONFLICT (quiz_id) DO NOTHING` first-perfect winner finality) and `PostgresRewardSettlementRepository` (`recordPrivateBeneficiaryDestination`, fail-closed `ingestVerifiedProviderWebhook` with deduplication and `RECONCILIATION_REQUIRED` mismatch routing).
+- Added mock-`SqlPool` contract unit tests (`backend/src/repositories/postgres-parity-contracts.test.ts`) and wired `admin-instant-competition.test.ts`, `postgres-reward-claim.integration.test.ts` and `postgres-parity-contracts.test.ts` into `backend/package.json`.
+
+### 4. Separation of Ownership — Engineering vs Release Readiness
+
+| Ownership | Scope | Status |
+|---|---|---|
+| **Gemini / Code-Owned** | Admin preview restoration & isolation, Admin Instant Competition backend/UI/rules/tests, PostgreSQL migrations `0001`–`0018` + repository adapters + contract unit tests, source-derived Firestore census & relational documentation, TypeScript/lint/unit/rules-lint/build/route-mocked Playwright verification | **Complete in repository** (pending CI execution for live Postgres 16 and Firebase emulator suites not installed in this sandbox) |
+| **Operator / Owner-Owned** | Production AI Studio/Cloud runtime inspection, live Firestore rules/index deployment diff, live read-only production Firestore collection census, GCP billing/backup/isolated restore rehearsal, Cloud Monitoring & alert delivery receipt, scheduler identity, legal/privacy counsel sign-off, 4-account witnessed free-entry pilot, and any future PostgreSQL VPS cutover | **Externally open — external pilot & live money remain NO-GO** |
+

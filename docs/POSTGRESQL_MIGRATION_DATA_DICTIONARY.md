@@ -312,3 +312,32 @@ The PostgreSQL reconciliation snapshot is available through `backend/scripts/pos
 ### Migration 0016 — payout beneficiary identity (19 December 2026)
 
 Migration 0016 adds `reward_payouts.beneficiary_user_id`, backfills existing engineering rows from `winner_user_id`, requires the field, and enforces `beneficiary_user_id = winner_user_id` with a database CHECK constraint. The PostgreSQL payout repository requires both values, rejects a mismatch, and checks that idempotency replays retain the same confirmed-winner/beneficiary binding. This remains an isolated engineering adapter; Firestore is still the live authority and the migration has not been applied to a production database.
+
+### Migrations 0017–0018 & Definitive Domain Parity Matrix (25 December 2026)
+
+Migration inventory is now **0001–0018**. All migrations remain isolated engineering schema; Firestore remains the sole production authority.
+
+- **Migration 0017 (`0017_quiz_sponsors.sql`):** Adds `quiz_sponsors` (unique display order `0..9`, HTTPS logo/website checks, R2 `sponsor-logos/...` path validation) paired with `PostgresQuizSponsorRepository`.
+- **Migration 0018 (`0018_instant_competition_and_reward_settlement_parity.sql`):**
+  - Adds `quizzes` instant-competition columns (`competition_mode`, `review_mode`, `winner_policy`, `instant_competition`) and `member_attempt_progress.quizzes_won`.
+  - Adds immutable `quiz_competition_winners` (single winner per quiz via `PRIMARY KEY (quiz_id)` + `BEFORE UPDATE OR DELETE` trigger) and append-only `instant_competition_audit_events`.
+  - Adds `reward_payout_private_destinations` mirroring Firestore `reward_payout_private/{quizId}` (opaque `TRANSACTPAY` recipient reference + SHA-256 fingerprint only; rejects raw bank account numbers).
+  - Adds append-only `reward_provider_webhooks` (`signature_verified = true` check constraint + immutability trigger) and expands `reward_financial_events.subsystem` to include `FUNDING`, `PAYOUT` and `REFUND`.
+
+#### Definitive Domain-by-Domain PostgreSQL Parity Matrix
+
+| Domain | Firestore Collections | SQL Migrations | Repository / Service | Parity Classification |
+|---|---|---|---|---|
+| Migration staging | Raw JSONL snapshots | `0001` | `firestore-migration-staging.ts` | PostgreSQL-only staging harness |
+| Learning progress (UpShift) | `upshift_learning_progress` | `0002` | `LearningStore` + Firestore/Postgres repos | **Paired adapter** (Firestore live) |
+| Progression award processing | `progression_accounts`, `progression_ledger`, `progression_milestones`, `progression_processed_events`, `progression_daily_totals`, `progression_jobs` | `0003` | `ProgressionAwardService` + Firestore/Postgres repos | **Paired adapter** (Firestore live; ruleset CRUD/adjustments Firestore-only) |
+| Attempt start & answers | `quiz_attempts`, `quiz_answers`, `quiz_preview_attempts`, `quiz_preview_answers` | `0004`, `0012`, `0013` | `AttemptStartRepository`, `AttemptAnswerService` + Firestore/Postgres repos | **Paired adapter** (Firestore live) |
+| Attempt result finalization, FairPlay & instant winner | `quiz_results`, `fairplay_cases`, `audit_logs`, `reward_challenge_claims`, `quiz_competition_winners`, `users` | `0004`, `0005`, `0013`, `0014`, `0015`, `0018` | `AttemptResultFinalizationRepository` + `PostgresAttemptResultFinalizationRepository` | **PostgreSQL parity adapter** (rejects admin preview, atomic instant winner, FairPlay, progression & reward claims; Firestore live) |
+| Result publication & governance | `leaderboards`, `result_finalization_jobs`, `prize_allocations` | `0005`, `0006` | `ResultPublicationService`, `ResultGovernanceService` + Postgres repos | **PostgreSQL engineering adapter** (Firestore live) |
+| FairPlay disputes & appeals | `reward_disputes`, nested `decisions` | `0007` | `ResultDisputeService` + Firestore/Postgres repos | **Paired adapter** (Firestore live) |
+| Quiz registrations | `quiz_registrations`, `quiz_invitations`, `audit_logs` | `0008`, `0009` | `QuizRegistrationService` + Postgres repo + reconciliation CLI | **PostgreSQL engineering adapter** (Firestore live) |
+| Reward funding & reconciliation leases | `reward_funding`, `reward_funding_idempotency`, nested `attempts` | `0010`, `0011` | `RewardFundingVerificationService` + `PostgresRewardFundingRepository` | **PostgreSQL engineering adapter** (Firestore live; live money disabled) |
+| Reward payouts, private destinations, refunds & webhooks | `reward_payouts`, `reward_payout_private`, `reward_refunds` | `0013`, `0016`, `0018` | `PostgresRewardSettlementRepository`, `PostgresReconciliationObservabilityRepository` | **PostgreSQL engineering adapter** (beneficiary binding, private ref isolation, fail-closed webhook dedupe; Firestore live; live money disabled) |
+| Challenge sponsors | `quizzes.sponsors`, `sponsor_logo_uploads` | `0017` | `PostgresQuizSponsorRepository` | **PostgreSQL engineering adapter** (Firestore live; binaries in R2) |
+| Identity, roles, categories, quiz authoring, Learn Studio, Master Question Library, notifications | `users`, `user_roles`, `role_assignments`, `user_handles`, `account_security_*`, `categories`, `quizzes`, `quiz_reviews`, `learn_*`, `master_questions*`, `question_*`, `notifications` | Not yet extracted | Firestore routes / stores | **Firestore-only** (extraction required before any full-app cutover) |
+

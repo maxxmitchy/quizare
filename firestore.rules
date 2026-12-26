@@ -636,6 +636,24 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    match /quiz_competition_winners/{quizId} {
+      // Atomic first-perfect-completion winner claims are written and read strictly through the trusted API.
+      allow read, write: if false;
+    }
+
+    match /quiz_preview_attempts/{attemptId} {
+      // Administrator preview sessions are strictly isolated and server-only.
+      allow read, write: if false;
+    }
+
+    match /quiz_preview_answers/{answerId} {
+      allow read, write: if false;
+    }
+
+    match /sponsor_logo_uploads/{uploadId} {
+      allow read, write: if false;
+    }
+
     match /user_handles/{handle} {
       allow read, write: if false;
     }

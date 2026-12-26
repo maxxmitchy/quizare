@@ -2,15 +2,18 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
 
+const require = createRequire(import.meta.url);
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 
 async function runValidation(input: string) {
-  const script = resolve(process.cwd(), "scripts/firestore-migration-staging.ts");
-  const tsx = resolve(process.cwd(), "node_modules/tsx/dist/cli.mjs");
+  const script = fileURLToPath(new URL("./firestore-migration-staging.ts", import.meta.url));
+  const tsx = resolve(dirname(require.resolve("tsx/package.json")), "dist/cli.mjs");
   return spawnSync(process.execPath, [tsx, script, "validate", `--input=${input}`], {
     cwd: process.cwd(),
     encoding: "utf8",
