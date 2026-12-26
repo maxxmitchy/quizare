@@ -47,8 +47,23 @@ const serializePublicQuiz = (id: string, data: FirebaseFirestore.DocumentData, n
         winner: toPublicInstantWinner(data.instantCompetition.winner),
       }
     : data.instantCompetition ?? null;
+  const sponsors = Array.isArray(data.sponsors)
+    ? data.sponsors.filter((sponsor: unknown) => sponsor && typeof sponsor === "object" && !Array.isArray(sponsor))
+      .map((sponsor: Record<string, unknown>) => ({
+        id: String(sponsor.id ?? ""),
+        name: String(sponsor.name ?? ""),
+        websiteUrl: String(sponsor.websiteUrl ?? ""),
+        logoUrl: String(sponsor.logoUrl ?? ""),
+        logoAssetId: String(sponsor.logoAssetId ?? ""),
+        logoStoragePath: String(sponsor.logoStoragePath ?? ""),
+        logoProvider: sponsor.logoProvider === "R2" ? "R2" : "",
+      }))
+      .filter((sponsor: { id: string; name: string; websiteUrl: string; logoUrl: string; logoProvider: string }) =>
+        Boolean(sponsor.id && sponsor.name && /^https:\/\//i.test(sponsor.websiteUrl) && /^https:\/\//i.test(sponsor.logoUrl) && sponsor.logoProvider === "R2"))
+    : [];
   return {
     ...publicData,
+    sponsors,
     status: effectiveStatus,
     ...(isInstant ? { instantCompetition: sanitizedInstantConfig } : {}),
     id,
