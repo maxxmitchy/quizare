@@ -313,9 +313,9 @@ The PostgreSQL reconciliation snapshot is available through `backend/scripts/pos
 
 Migration 0016 adds `reward_payouts.beneficiary_user_id`, backfills existing engineering rows from `winner_user_id`, requires the field, and enforces `beneficiary_user_id = winner_user_id` with a database CHECK constraint. The PostgreSQL payout repository requires both values, rejects a mismatch, and checks that idempotency replays retain the same confirmed-winner/beneficiary binding. This remains an isolated engineering adapter; Firestore is still the live authority and the migration has not been applied to a production database.
 
-### Migrations 0017–0018 & Definitive Domain Parity Matrix (25 December 2026)
+### Migrations 0017–0019 & Definitive Domain Parity Matrix (25 December 2026)
 
-Migration inventory is now **0001–0018**. All migrations remain isolated engineering schema; Firestore remains the sole production authority.
+Migration inventory is now **0001–0019**. All migrations remain isolated engineering schema; Firestore remains the sole production authority.
 
 - **Migration 0017 (`0017_quiz_sponsors.sql`):** Adds `quiz_sponsors` (unique display order `0..9`, HTTPS logo/website checks, R2 `sponsor-logos/...` path validation) paired with `PostgresQuizSponsorRepository`.
 - **Migration 0018 (`0018_instant_competition_and_reward_settlement_parity.sql`):**
@@ -341,3 +341,5 @@ Migration inventory is now **0001–0018**. All migrations remain isolated engin
 | Challenge sponsors | `quizzes.sponsors`, `sponsor_logo_uploads` | `0017` | `PostgresQuizSponsorRepository` | **PostgreSQL engineering adapter** (Firestore live; binaries in R2) |
 | Identity, roles, categories, quiz authoring, Learn Studio, Master Question Library, notifications | `users`, `user_roles`, `role_assignments`, `user_handles`, `account_security_*`, `categories`, `quizzes`, `quiz_reviews`, `learn_*`, `master_questions*`, `question_*`, `notifications` | Not yet extracted | Firestore routes / stores | **Firestore-only** (extraction required before any full-app cutover) |
 
+
+- **Migration 0019 (`0019_fix_competition_winner_qualification_reason.sql`):** forward-only correction of the `quiz_competition_winners.qualification_reason` CHECK constraint. Migration 0018 remains unchanged to preserve checksums on databases where it may already have been recorded. The corrected constraint accepts only `FIRST_PERFECT_COMPLETION`; a real-PostgreSQL integration test verifies the default insert and rejects the historical misspelling.
