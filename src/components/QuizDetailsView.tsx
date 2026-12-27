@@ -1,6 +1,8 @@
-import React, { Component, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
+  ArrowRight,
+  BookOpen,
   CheckCircle2,
   Lock,
   Play,
@@ -13,7 +15,6 @@ import { calculateFeeBreakdown } from '../domain/payments';
 import { checkRegistrationEligibility } from '../domain/registration';
 import { useQuizare } from '../services/QuizareContext';
 import { PageBreadcrumb } from './PageBreadcrumb';
-import { LearnView } from './upshift/LearnView';
 import { QuizDetailsSkeleton } from './QuizDetailsSkeleton';
 import { fetchQuizQuestionSet } from '../services/quizareApi';
 import { canAdminPreviewQuiz, hasAdminRole } from '../domain/auth-claims';
@@ -23,20 +24,6 @@ import {
   isChallengeLiveNow,
 } from '../domain/challenge-presentation';
 import type { Quiz } from '../types/domain';
-
-class LearnSectionErrorBoundary extends Component<{ children: React.ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() { return { failed: true }; }
-  componentDidCatch(error: Error) { console.error("Quiz preparation content failed to render:", error); }
-  render() {
-    if (this.state.failed) return (
-      <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-4 text-amber-900 dark:border-amber-400/20 dark:bg-amber-950/20 dark:text-amber-200">
-        Preparation content is temporarily unavailable. The challenge details and registration remain available.
-      </div>
-    );
-    return this.props.children;
-  }
-}
 
 export const QuizDetailsView: React.FC = () => {
   const {
@@ -201,6 +188,15 @@ export const QuizDetailsView: React.FC = () => {
     quiz.durationSeconds,
   );
   const timingSummary = getChallengeTimingSummary(quiz, now);
+  const linkedCourseCount = Array.isArray(quiz.learningCourseIds) ? quiz.learningCourseIds.length : 0;
+  const linkedLessonCount = Array.isArray(quiz.learningLessonIds) ? quiz.learningLessonIds.length : 0;
+  const linkedTopicCount = Array.isArray(quiz.learningTopicIds) ? quiz.learningTopicIds.length : 0;
+  const hasLinkedLearning = linkedCourseCount > 0 || linkedLessonCount > 0 || linkedTopicCount > 0;
+  const learningSummary = [
+    linkedCourseCount > 0 ? `${linkedCourseCount} ${linkedCourseCount === 1 ? 'course' : 'courses'}` : null,
+    linkedLessonCount > 0 ? `${linkedLessonCount} ${linkedLessonCount === 1 ? 'lesson' : 'lessons'}` : null,
+    linkedTopicCount > 0 ? `${linkedTopicCount} ${linkedTopicCount === 1 ? 'topic' : 'topics'}` : null,
+  ].filter(Boolean).join(' · ');
 
   const eligibility = checkRegistrationEligibility(
     quiz,
@@ -378,6 +374,39 @@ export const QuizDetailsView: React.FC = () => {
             </div>
           </div>
         </div>
+        {hasLinkedLearning && (
+          <section
+            aria-label="Preparation for this challenge"
+            data-testid="challenge-preparation-card"
+            className="flex flex-col justify-between gap-4 rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-ink)] sm:flex-row sm:items-center sm:p-5"
+          >
+            <div className="flex min-w-0 items-start gap-3.5">
+              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--quizare-brand-soft)] text-[var(--quizare-brand-ink)] dark:bg-[var(--quizare-accent-ink)]/15 dark:text-[var(--quizare-accent-ink)]">
+                <BookOpen className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">
+                  Challenge preparation
+                </p>
+                <h2 className="mt-1 font-display text-base font-semibold text-[var(--quizare-brand-ink)] dark:text-white">
+                  Study linked learning materials
+                </h2>
+                <p className="mt-1 text-xs leading-5 text-neutral-600 dark:text-neutral-300">
+                  Open this challenge&apos;s study pathway ({learningSummary}) on its own focused page.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              data-testid="open-challenge-preparation-button"
+              onClick={() => navigate('quiz-learn', quiz.id)}
+              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[var(--quizare-brand-ink)] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[var(--quizare-brand-hover)] dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)] dark:hover:bg-[var(--quizare-accent-hover)]"
+            >
+              Open preparation
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </section>
+        )}
         </div>
 
         {/* Registration & Transparent Prize Pool Panel */}
@@ -594,13 +623,6 @@ export const QuizDetailsView: React.FC = () => {
           </div>
 
         </aside>
-      {((Array.isArray(quiz.learningCourseIds) && quiz.learningCourseIds.length > 0) || (Array.isArray(quiz.learningLessonIds) && quiz.learningLessonIds.length > 0) || (Array.isArray(quiz.learningTopicIds) && quiz.learningTopicIds.length > 0)) && (
-        <section aria-label="Preparation for this challenge" className="rounded-2xl border lg:col-span-2 border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-ink)] sm:p-5">
-          <LearnSectionErrorBoundary key={quiz.id}>
-            <LearnView courseIds={quiz.learningCourseIds} lessonIds={quiz.learningLessonIds} topicIds={quiz.learningTopicIds} title={`Prepare for ${quiz.title}`} description="Follow this challenge's selected subjects and topics, then study the linked lessons." embedded />
-          </LearnSectionErrorBoundary>
-        </section>
-      )}
       </section>
 
 

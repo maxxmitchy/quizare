@@ -28,11 +28,20 @@ export function resolveRoute(pathname: string): RouteLocation {
   if (segments[0] === "quizzes" && segments.length >= 2 && segments.length <= 3) {
     let quizId: string;
     try { quizId = decodeURIComponent(segments[1]); } catch { return { view: "home", quizId: "" }; }
-    if (!quizId || (segments.length === 3 && segments[2] !== "live" && segments[2] !== "results")) {
+    if (!quizId || (segments.length === 3 && segments[2] !== "live" && segments[2] !== "results" && segments[2] !== "learn")) {
       return { view: "home", quizId: "" };
     }
     const suffix = segments[2];
-    return { view: suffix === "live" ? "live-arena" : suffix === "results" ? "results" : "quiz-details", quizId };
+    return {
+      view: suffix === "live"
+        ? "live-arena"
+        : suffix === "results"
+          ? "results"
+          : suffix === "learn"
+            ? "quiz-learn"
+            : "quiz-details",
+      quizId,
+    };
   }
   return { view: STATIC_ROUTES[path] ?? "home", quizId: "" };
 }
@@ -49,6 +58,7 @@ export function buildRoute(view: AppView, quizId = ""): string {
     case "admin": return "/admin";
     case "learn-studio": return "/learn-studio";
     case "quiz-details": return quizId ? `/quizzes/${encodeURIComponent(quizId)}` : "/discover";
+    case "quiz-learn": return quizId ? `/quizzes/${encodeURIComponent(quizId)}/learn` : "/discover";
     case "live-arena": return quizId ? `/quizzes/${encodeURIComponent(quizId)}/live` : "/discover";
     case "results": return quizId ? `/quizzes/${encodeURIComponent(quizId)}/results` : "/discover";
   }

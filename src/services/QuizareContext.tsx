@@ -38,6 +38,7 @@ export type AppView =
   | 'home'
   | 'discover'
   | 'quiz-details'
+  | 'quiz-learn'
   | 'live-arena'
   | 'results'
   | 'create'
@@ -603,7 +604,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }
       }
     }
-    const targetQuizId = quizId ?? (view === 'quiz-details' || view === 'live-arena' || view === 'results' ? selectedQuizId : '');
+    const targetQuizId = quizId ?? (view === 'quiz-details' || view === 'quiz-learn' || view === 'live-arena' || view === 'results' ? selectedQuizId : '');
     const nextUrl = buildRoute(view, targetQuizId);
     if (window.location.pathname + window.location.search !== nextUrl) {
       window.history.pushState({ quizare: true }, '', nextUrl);

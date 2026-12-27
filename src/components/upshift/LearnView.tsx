@@ -87,8 +87,26 @@ const progressForModules = (modules: LearningCourseModule[]) => {
   };
 };
 
-export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; topicIds?: string[]; title?: string; description?: string; embedded?: boolean; initialLessonId?: string; standalone?: boolean }> = ({ courseIds, lessonIds = EMPTY_IDS, topicIds = EMPTY_IDS, title, description, embedded = false, initialLessonId, standalone = false }) => {
+export type ChallengeLearnContext = {
+  quizId: string;
+  quizTitle: string;
+  onBackToQuiz: () => void;
+  onBackToDiscover: () => void;
+};
+
+export const LearnView: React.FC<{
+  courseIds?: string[];
+  lessonIds?: string[];
+  topicIds?: string[];
+  title?: string;
+  description?: string;
+  embedded?: boolean;
+  initialLessonId?: string;
+  standalone?: boolean;
+  challengeContext?: ChallengeLearnContext;
+}> = ({ courseIds, lessonIds = EMPTY_IDS, topicIds = EMPTY_IDS, title, description, embedded = false, initialLessonId, standalone = false, challengeContext }) => {
   const { currentUser, authReady, setAuthModalOpen, navigate } = useQuizare();
+  const isChallengeScoped = Boolean(embedded || challengeContext);
   const [catalog, setCatalog] = useState<LearningCatalog | null>(null);
   const [latestResumeLesson, setLatestResumeLesson] = useState<LearningLesson | null>(null);
   const [taxonomy, setTaxonomy] = useState<LearningTaxonomyNode[]>([]);
@@ -212,7 +230,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
     if (signal?.aborted) return;
     setLoading(true);
     setError("");
-    if (embedded && !courseIdKey && !lessonIdKey && topicIds.length === 0) {
+    if (isChallengeScoped && !courseIdKey && !lessonIdKey && topicIds.length === 0) {
       setCatalog({
         schemaVersion: 1,
         courses: [],
@@ -239,7 +257,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, [courseIdKey, lessonIdKey, embedded, topicIds.length]);
+  }, [courseIdKey, lessonIdKey, isChallengeScoped, topicIds.length]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -253,7 +271,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
   useEffect(() => {
     // Embedded challenge preparation needs the linked catalogue and taxonomy,
     // not the learner's global dashboard/history. Avoid those unrelated reads.
-    if (embedded) {
+    if (isChallengeScoped) {
       setPracticeSummary(null);
       setSavedMistakes([]);
       setLatestResumeLesson(null);
@@ -277,7 +295,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
       setPracticeSummary(null); setSavedMistakes([]); setLatestResumeLesson(null);
     }
     return () => controller.abort();
-  }, [currentUser, embedded]);
+  }, [currentUser, isChallengeScoped]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -477,6 +495,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
     // Keep the learner at the course card/continuation position. The course
     // transition is in-place; jumping to document top hides the next stage.
     setScreen("course");
+    if (!embedded) window.scrollTo({ top: 0, behavior: "instant" });
     try {
       const response = normalizeLearningCourseResponse(
         await fetchLearningCourse(courseId, controller.signal),
@@ -681,7 +700,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
         setLessonIntroOpen(false);
         // Keep the learner in the completed course so they can move directly
         // to another course instead of being sent back to the library.
-        setScreen(!activeCourseId && (embedded || standalone) ? "library" : "course");
+        setScreen(!activeCourseId && (isChallengeScoped || standalone) ? "library" : "course");
         void loadCatalog();
       }
     } catch (err) {
@@ -710,7 +729,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
   // Embedded challenge preparation reads published learning content through
   // anonymous-capable trusted API endpoints. Do not hold the challenge details
   // hostage to global auth/profile hydration; learner progress can hydrate later.
-  if (!authReady && !embedded) {
+  if (!authReady && !isChallengeScoped) {
     return (
       <div
         role="status"
@@ -754,7 +773,45 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
 
       {screen === "library" && (
         <>
-          {standalone && (
+          {challengeContext ? (
+            <nav aria-label="Breadcrumb" className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200/80 pb-3 dark:border-white/10">
+              <ol className="flex min-w-0 flex-wrap items-center gap-1 text-xs font-medium text-neutral-500 dark:text-neutral-400">
+                <li className="hidden sm:inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={challengeContext.onBackToDiscover}
+                    className="inline-flex min-h-9 items-center rounded-md px-1 transition hover:text-[var(--quizare-brand-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--quizare-accent-strong)]/50 dark:hover:text-white"
+                  >
+                    Challenges
+                  </button>
+                  <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-neutral-400" />
+                </li>
+                <li className="inline-flex min-w-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={challengeContext.onBackToQuiz}
+                    aria-label={`Back to ${challengeContext.quizTitle}`}
+                    className="inline-flex min-h-10 min-w-0 items-center gap-1 rounded-lg px-1.5 py-1 font-semibold text-[var(--quizare-brand-ink)] transition hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--quizare-accent-strong)]/50 dark:text-white dark:hover:bg-white/10"
+                  >
+                    <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5 shrink-0 sm:hidden" />
+                    <span className="max-w-[min(54vw,360px)] truncate">{challengeContext.quizTitle}</span>
+                  </button>
+                  <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-neutral-400" />
+                </li>
+                <li aria-current="page" className="font-semibold text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">
+                  Preparation
+                </li>
+              </ol>
+              <button
+                type="button"
+                onClick={challengeContext.onBackToQuiz}
+                className="inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-neutral-200 bg-white px-3 text-xs font-semibold text-[var(--quizare-brand-ink)] transition hover:border-[var(--quizare-accent-strong)]/50 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] dark:text-white"
+              >
+                <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />
+                Challenge details
+              </button>
+            </nav>
+          ) : standalone ? (
             <PageBreadcrumb
               label={currentUser ? "My dashboard" : "Home"}
               mobileLabel={currentUser ? "Dashboard" : "Home"}
@@ -762,7 +819,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
               trailing={<span className="text-[10px] font-semibold text-[var(--quizare-brand-ink)] dark:text-white" aria-current="page">Learn</span>}
               className="mb-4"
             />
-          )}
+          ) : null}
           <header className="max-w-3xl">
             <p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">PREPARE · STUDY · COMPETE</p>
             <h1 className="mt-2 text-[13px] font-semibold leading-[1.3] tracking-tight text-[var(--quizare-brand-ink)] dark:text-white sm:text-2xl">{title ?? "Prepare with purpose."}</h1>
@@ -969,14 +1026,26 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
 
       {screen === "course" && (
         <div className="mx-auto max-w-[920px]">
-          <div className="mb-5 flex flex-wrap items-center gap-3">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <PageBreadcrumb
-              label="Learning library"
-              mobileLabel="Library"
+              label={challengeContext ? "Preparation" : "Learning library"}
+              mobileLabel={challengeContext ? "Preparation" : "Library"}
               onBack={() => { embeddedScrollPosition.current = window.scrollY; setScreen("library"); }}
               trailing={courseResponse ? <span className="max-w-[min(52vw,420px)] truncate text-[10px] font-semibold text-[var(--quizare-brand-ink)] dark:text-white" aria-current="page">{courseResponse.course.title}</span> : undefined}
             />
-            {teleportStack.length > 0 && <button type="button" onClick={returnFromTeleport} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[var(--quizare-accent-strong)]/40 bg-[var(--quizare-accent-ink)]/10 px-3 py-2 text-xs font-semibold text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]"><CornerUpLeft className="h-3.5 w-3.5"/>Return to previous slide</button>}
+            <div className="flex flex-wrap items-center gap-2">
+              {challengeContext && (
+                <button
+                  type="button"
+                  onClick={challengeContext.onBackToQuiz}
+                  className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-lg border border-neutral-200 bg-white px-3 text-xs font-semibold text-[var(--quizare-brand-ink)] transition hover:border-[var(--quizare-accent-strong)]/50 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] dark:text-white"
+                >
+                  <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />
+                  Challenge details
+                </button>
+              )}
+              {teleportStack.length > 0 && <button type="button" onClick={returnFromTeleport} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[var(--quizare-accent-strong)]/40 bg-[var(--quizare-accent-ink)]/10 px-3 py-2 text-xs font-semibold text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]"><CornerUpLeft className="h-3.5 w-3.5"/>Return to previous slide</button>}
+            </div>
           </div>
           {courseLoading || !courseResponse ? (
             <div className="flex min-h-56 items-center justify-center gap-2 text-sm text-neutral-500"><LoaderCircle className="h-4 w-4 animate-spin" /> Loading course overview…</div>
@@ -1146,7 +1215,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
               </div>
               <button type="button" aria-label="Close lesson introduction" onClick={() => {
                 setLessonIntroOpen(false);
-                setScreen((embedded || standalone) && !activeCourseId ? "library" : "course");
+                setScreen((isChallengeScoped || standalone) && !activeCourseId ? "library" : "course");
               }} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 text-white/75 transition hover:bg-white/10 hover:text-white">
                 <X className="h-4 w-4" />
               </button>
@@ -1174,10 +1243,10 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
         <div className="mx-auto max-w-[780px]">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <PageBreadcrumb
-              label={(embedded || standalone) && !activeCourseId ? "Learning library" : courseResponse?.course.title ?? "Course overview"}
-              mobileLabel={(embedded || standalone) && !activeCourseId ? "Library" : "Course"}
+              label={(isChallengeScoped || standalone) && !activeCourseId ? (challengeContext ? "Preparation" : "Learning library") : courseResponse?.course.title ?? "Course overview"}
+              mobileLabel={(isChallengeScoped || standalone) && !activeCourseId ? (challengeContext ? "Preparation" : "Library") : "Course"}
               onBack={() => {
-                const returnToLibrary = (embedded || standalone) && !activeCourseId;
+                const returnToLibrary = (isChallengeScoped || standalone) && !activeCourseId;
                 setScreen(returnToLibrary ? "library" : "course");
                 if (!returnToLibrary) window.scrollTo({ top: 0, behavior: "instant" });
               }}
@@ -1262,8 +1331,8 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
                 {saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null} Next slide <ChevronRight className="h-4 w-4" />
               </button>
             ) : activeLesson.progress === "completed" ? (
-              <button type="button" onClick={() => setScreen(!activeCourseId && (embedded || standalone) ? "library" : "course")} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--quizare-brand-ink)] px-4 text-sm font-semibold text-white dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">
-                {!activeCourseId && (embedded || standalone) ? "Back to Learn" : "Back to course"} <ArrowRight className="h-4 w-4" />
+              <button type="button" onClick={() => setScreen(!activeCourseId && (isChallengeScoped || standalone) ? "library" : "course")} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--quizare-brand-ink)] px-4 text-sm font-semibold text-white dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">
+                {!activeCourseId && (isChallengeScoped || standalone) ? (challengeContext ? "Back to preparation" : "Back to Learn") : "Back to course"} <ArrowRight className="h-4 w-4" />
               </button>
             ) : (
               <button type="button" disabled={saving} onClick={() => void completeCurrentLesson()} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--quizare-brand-ink)] px-4 text-sm font-semibold text-white disabled:opacity-60 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">

@@ -12,6 +12,7 @@ const LearningView = React.lazy(() => import('./components/upshift/LearnView').t
 const HomeView = React.lazy(() => import('./components/HomeView').then((module) => ({ default: module.HomeView })));
 const DiscoveryView = React.lazy(() => import('./components/DiscoveryView').then((module) => ({ default: module.DiscoveryView })));
 const QuizDetailsView = React.lazy(() => import('./components/QuizDetailsView').then((module) => ({ default: module.QuizDetailsView })));
+const QuizLearnView = React.lazy(() => import('./components/QuizLearnView').then((module) => ({ default: module.QuizLearnView })));
 const LiveArenaView = React.lazy(() => import('./components/LiveArenaView').then((module) => ({ default: module.LiveArenaView })));
 const ResultsLeaderboardView = React.lazy(() => import('./components/ResultsLeaderboardView').then((module) => ({ default: module.ResultsLeaderboardView })));
 const CreatorWorkspace = React.lazy(() => import('./components/CreatorWorkspace').then((module) => ({ default: module.CreatorWorkspace })));
@@ -91,11 +92,16 @@ const QuizareShell: React.FC = () => {
                 </p>
                 <div className="mt-6 flex flex-wrap justify-center gap-3">
                   {(!isFirebaseAuthenticated || accessReason === 'EMAIL_VERIFICATION_REQUIRED') && (
-                    <button type="button" onClick={() => setAuthModalOpen(true)} className="rounded-xl bg-[#172D29] px-5 py-3 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">
+                    <button type="button" onClick={() => setAuthModalOpen(true)} className="min-h-11 rounded-xl bg-[#172D29] px-5 py-3 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">
                       {isFirebaseAuthenticated ? 'Verify email' : 'Sign in'}
                     </button>
                   )}
-                  <button type="button" onClick={() => navigate('discover')} className="rounded-xl border border-neutral-200 px-5 py-3 text-xs font-semibold text-neutral-700 dark:border-white/15 dark:text-neutral-200">
+                  {activeView === 'live-arena' && !hasLiveRegistration && selectedQuizId && access?.allowed === true && (
+                    <button type="button" onClick={() => navigate('quiz-details', selectedQuizId)} className="min-h-11 rounded-xl bg-[#172D29] px-5 py-3 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">
+                      Open challenge details
+                    </button>
+                  )}
+                  <button type="button" onClick={() => navigate('discover')} className="min-h-11 rounded-xl border border-neutral-200 px-5 py-3 text-xs font-semibold text-neutral-700 dark:border-white/15 dark:text-neutral-200">
                     Browse challenges
                   </button>
                 </div>
@@ -106,6 +112,7 @@ const QuizareShell: React.FC = () => {
           {activeView === 'home' && <HomeView />}
           {activeView === 'discover' && <DiscoveryView />}
           {activeView === 'quiz-details' && <QuizDetailsView />}
+          {activeView === 'quiz-learn' && <QuizLearnView />}
           {activeView === 'live-arena' && <LiveArenaView />}
           {activeView === 'results' && <ResultsLeaderboardView />}
           {activeView === 'create' && <CreatorWorkspace />}

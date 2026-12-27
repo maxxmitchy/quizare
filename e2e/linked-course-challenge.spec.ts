@@ -131,11 +131,18 @@ test("quiz with one individual lesson attached renders only the standalone lesso
 
   await page.goto("/quizzes/" + quiz.id);
   await expect(page.getByRole("heading", { name: quiz.title, exact: true })).toBeVisible();
+  expect(requestedCatalogUrls).toEqual([]);
+  await page.getByTestId("open-challenge-preparation-button").click();
+  await expect(page).toHaveURL(new RegExp(`/quizzes/${quiz.id}/learn$`));
   await expect(page.getByText(lesson.title, { exact: true })).toBeVisible();
   await expect(page.getByText("Standalone lesson", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /Open lesson/i }).click();
   await expect(page.getByRole("dialog", { name: lesson.title })).toBeVisible();
   await expect(page.getByText("Standalone lesson body content rendered cleanly.")).toBeVisible();
+  await page.getByRole("button", { name: "Close lesson introduction" }).click();
+  await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("button", { name: `Back to ${quiz.title}` }).click();
+  await expect(page).toHaveURL(new RegExp(`/quizzes/${quiz.id}$`));
+  await expect(page.getByRole("heading", { name: quiz.title, exact: true })).toBeVisible();
   expect(requestedCatalogUrls).toHaveLength(1);
   expect(requestedCatalogUrls[0]).toContain("lessonIds=" + lessonId);
   expect(requestedCatalogUrls[0]).not.toContain("courseIds=");
@@ -266,6 +273,8 @@ test("quiz with full course course-title-bcbc117a attached opens its preparation
 
   await page.goto("/quizzes/" + quizId);
   await expect(page.getByRole("heading", { name: quiz.title, exact: true })).toBeVisible();
+  await page.getByTestId("open-challenge-preparation-button").click();
+  await expect(page).toHaveURL(new RegExp(`/quizzes/${quizId}/learn$`));
   await expect(page.getByText(course.title, { exact: true })).toBeVisible();
   await expect(page.getByText("2 lessons")).toBeVisible();
   await expect(page.getByText("1 modules")).toBeVisible();
@@ -277,6 +286,10 @@ test("quiz with full course course-title-bcbc117a attached opens its preparation
   await expect(page.getByRole("dialog", { name: lessonOne.title })).toBeVisible();
   await expect(page.getByText("First slide of lesson one has loaded successfully.")).toBeVisible();
   await expect(page.getByText("Loading course overview…")).toHaveCount(0);
+  await page.getByRole("button", { name: "Close lesson introduction" }).click();
+  await page.getByRole("button", { name: "Challenge details" }).click();
+  await expect(page).toHaveURL(new RegExp(`/quizzes/${quizId}$`));
+  await expect(page.getByRole("heading", { name: quiz.title, exact: true })).toBeVisible();
   expect(requested.filter((item) => item === "catalog")).toHaveLength(1);
   expect(requested.filter((item) => item === "course")).toHaveLength(1);
   expect(pageErrors).toEqual([]);
@@ -367,6 +380,8 @@ test("multi-module course with duplicate/malformed entries renders cleanly witho
 
   await page.goto("/quizzes/" + quiz.id);
   await expect(page.getByRole("heading", { name: quiz.title, exact: true })).toBeVisible();
+  await page.getByTestId("open-challenge-preparation-button").click();
+  await expect(page).toHaveURL(new RegExp(`/quizzes/${quiz.id}/learn$`));
   await expect(page.getByText("Resilient Multi-Module Course", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Explore course" }).click();
   await expect(page.getByText("Foundations", { exact: true })).toBeVisible();
@@ -438,24 +453,27 @@ test("failed catalog and course-detail requests are isolated inside preparation 
   });
 
   await page.goto("/quizzes/" + quiz.id);
-  // Quiz details remain visible and interactive even when the catalog request fails.
+  // Quiz details remain visible and interactive without fetching the learning catalog.
   await expect(page.getByRole("heading", { name: quiz.title, exact: true })).toBeVisible();
+  await page.getByTestId("open-challenge-preparation-button").click();
+  await expect(page).toHaveURL(new RegExp(`/quizzes/${quiz.id}/learn$`));
   await expect(page.getByRole("alert")).toContainText("Catalog temporarily unavailable.");
 
   // Retrying the catalog recovers cleanly.
   await page.getByRole("button", { name: /Retry/i }).click();
   await expect(page.getByText("Recovered Course", { exact: true })).toBeVisible();
 
-  // A failed course-detail request surfaces a bounded error and returns to the library without blocking the quiz.
+  // A failed course-detail request surfaces a bounded error and returns to the library without losing the breadcrumb back to quiz details.
   await page.getByRole("button", { name: "Explore course" }).click();
   await expect(page.getByRole("alert")).toContainText("Course detail temporarily unavailable.");
+  await page.getByRole("button", { name: "Challenge details" }).click();
   await expect(page.getByRole("heading", { name: quiz.title, exact: true })).toBeVisible();
   expect(catalogAttempts).toBe(2);
   expect(courseAttempts).toBe(1);
   expect(pageErrors).toEqual([]);
 });
 
-test("malformed catalog payload fails safely inside the preparation section without crashing quiz details", async ({ page }) => {
+test("malformed catalog payload fails safely inside the preparation page without crashing quiz details", async ({ page }) => {
   const quiz = makeQuiz({
     id: "quiz-malformed-catalog",
     title: "Challenge with malformed learning payload",
@@ -475,6 +493,10 @@ test("malformed catalog payload fails safely inside the preparation section with
 
   await page.goto("/quizzes/" + quiz.id);
   await expect(page.getByRole("heading", { name: quiz.title, exact: true })).toBeVisible();
+  await page.getByTestId("open-challenge-preparation-button").click();
+  await expect(page).toHaveURL(new RegExp(`/quizzes/${quiz.id}/learn$`));
   await expect(page.getByRole("alert")).toContainText(/invalid catalogue response/i);
+  await page.getByRole("button", { name: "Challenge details" }).click();
+  await expect(page.getByRole("heading", { name: quiz.title, exact: true })).toBeVisible();
   expect(pageErrors).toEqual([]);
 });

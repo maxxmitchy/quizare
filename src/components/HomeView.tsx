@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, ArrowUpRight, CheckCircle2, Play, ShieldCheck, Sparkles, Trophy, Users } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, CheckCircle2, Play, ShieldCheck, Trophy, Users } from 'lucide-react';
 import { useQuizare } from '../services/QuizareContext';
 import { formatMinorCurrency } from '../config/brand';
 import type { Quiz, RegisteredQuizSummary } from '../types/domain';
@@ -120,51 +120,54 @@ const FeaturedQuizCard: React.FC<{
     : null;
   const timingSummary = quiz ? getChallengeTimingSummary(quiz, now) : null;
 
+  const statusText = quiz
+    ? isLive
+      ? 'Live now'
+      : isRegistered
+        ? 'Registered'
+        : isJoinable
+          ? 'Registration open'
+          : rewardStatusLabel ?? quiz.status.replace(/_/g, ' ')
+    : 'Coming soon';
+
   return (
-    <div className={'relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/15 bg-[var(--quizare-brand-deep)] shadow-2xl shadow-black/35 ' + (compact ? 'min-h-[180px] p-5 sm:p-6' : 'min-h-[250px] p-5 sm:p-6')}>
-      <div className="flex min-w-0 items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-1.5 text-[10px] font-extrabold uppercase leading-tight tracking-[0.14em] text-[var(--quizare-accent-ink)]">
-          <Sparkles className="h-3 w-3 shrink-0" />
-          <span className="truncate">{quiz ? 'Featured challenge' : 'Challenge preview'}</span>
-        </div>
-        <span className={'status-pill shrink-0 whitespace-nowrap ' + (isLive ? 'bg-[var(--quizare-danger-soft)] text-[var(--quizare-danger-strong)]' : isRegistered ? 'bg-emerald-500/20 text-emerald-200' : isJoinable ? 'bg-[var(--quizare-accent-ink)]/20 text-[var(--quizare-accent-ink)]' : 'bg-white/10 text-white/75')}>
-          {quiz
-            ? isLive
-              ? 'Live now'
-              : isRegistered
-                ? 'Registered'
-                : isJoinable
-                  ? 'Registration open'
-                  : rewardStatusLabel ?? quiz.status.replace(/_/g, ' ')
-            : 'Coming soon'}
+    <div className={'relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/15 bg-[var(--quizare-brand-mid)]/92 shadow-[0_24px_60px_rgba(0,0,0,0.36)] backdrop-blur-sm ' + (compact ? 'min-h-[180px] p-5 sm:p-6' : 'min-h-[268px] p-5 sm:p-7')}>
+      <div className="flex min-w-0 items-center justify-between gap-3 border-b border-white/10 pb-3.5">
+        <span className="truncate text-[11px] font-semibold tracking-[0.04em] text-[var(--quizare-accent-ink)]">
+          {quiz ? 'Featured challenge' : 'Next challenge'}
+        </span>
+        <span className={'shrink-0 whitespace-nowrap text-[11px] font-bold ' + (isLive ? 'text-rose-300' : isRegistered ? 'text-emerald-300' : isJoinable ? 'text-white/90' : 'text-white/65')}>
+          {statusText}
         </span>
       </div>
       {quiz ? (
-        <button type="button" onClick={() => onOpen(quiz.id)} className="mt-5 block w-full text-left">
-          <p className="text-[10px] font-extrabold uppercase leading-[1.5] tracking-[0.13em] text-[var(--quizare-accent-ink)]">
-            {quiz.categoryName} · {quiz.difficulty.toLowerCase()} · {sittingDuration}
+        <button type="button" onClick={() => onOpen(quiz.id)} className="mt-4 block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--quizare-accent-ink)]/60 rounded-lg">
+          <p className="text-xs font-medium text-white/70">
+            {quiz.categoryName} <span aria-hidden="true">·</span> {quiz.difficulty.charAt(0) + quiz.difficulty.slice(1).toLowerCase()} <span aria-hidden="true">·</span> {sittingDuration}
           </p>
-          <h2 className="mt-2 max-w-xl break-words font-display text-xl font-semibold leading-tight text-white sm:text-2xl">{quiz.title}</h2>
-          <p className="mt-2 line-clamp-2 max-w-xl text-xs leading-5 text-white/70">{quiz.description || 'A focused professional knowledge challenge. Explore the details and take part.'}</p>
+          <h2 className="mt-2 max-w-xl break-words font-display text-lg font-semibold leading-snug text-white sm:text-xl">{quiz.title}</h2>
+          <p className="mt-2 line-clamp-2 max-w-xl text-xs leading-5 text-white/75">{quiz.description || 'A focused professional knowledge challenge. Explore the details and take part.'}</p>
           {timingSummary && (
-            <p className="mt-3 text-xs font-semibold text-white/90">{timingSummary}</p>
+            <p className="mt-3 text-xs font-semibold text-[var(--quizare-accent-ink)]">{timingSummary}</p>
           )}
-          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-white/10 pt-3.5 text-[11px] tabular-nums text-white/70">
+          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-white/10 pt-3.5 text-xs tabular-nums text-white/75">
             <span>{quiz.questionCount} questions</span>
+            <span aria-hidden="true" className="text-white/30">·</span>
             <span>{quiz.registeredCount.toLocaleString()} joined</span>
+            <span aria-hidden="true" className="text-white/30">·</span>
             <span>
               {quiz.challengeType === 'REWARD' && quiz.rewardChallenge
-                ? `Configured reward · illustrative ${formatMinorCurrency(quiz.rewardChallenge.amountMinor, quiz.rewardChallenge.currency)}`
+                ? `Illustrative reward ${formatMinorCurrency(quiz.rewardChallenge.amountMinor, quiz.rewardChallenge.currency)}`
                 : quiz.entryFeeMinor === 0
-                  ? 'Free participation'
+                  ? 'Free entry'
                   : 'Paid entry unavailable'}
             </span>
           </div>
         </button>
       ) : (
-        <div className="mt-6">
-          <h2 className="font-display text-2xl font-bold text-white">The next challenge is taking shape.</h2>
-          <p className="mt-2 text-xs leading-5 text-white/70">New knowledge challenges will appear here when they are ready for participation.</p>
+        <div className="mt-5">
+          <h2 className="font-display text-xl font-bold text-white">The next challenge is taking shape.</h2>
+          <p className="mt-2 text-xs leading-5 text-white/75">New knowledge challenges will appear here when they are ready for participation.</p>
         </div>
       )}
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
@@ -181,7 +184,7 @@ const FeaturedQuizCard: React.FC<{
             }
             onOpen(quiz.id);
           }}
-          className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl bg-[var(--quizare-accent-ink)] px-4 py-2.5 text-xs font-bold text-[var(--quizare-brand-ink)] transition hover:bg-[var(--quizare-accent-hover)]"
+          className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-[var(--quizare-brand-ink)] transition hover:bg-[var(--quizare-accent-hover)]"
         >
           {quiz
             ? isLive
@@ -195,7 +198,7 @@ const FeaturedQuizCard: React.FC<{
           <ArrowUpRight className="h-4 w-4" />
         </button>
         {quiz && isRegistered && (
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-300">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
             <CheckCircle2 className="h-3.5 w-3.5" />Place reserved
           </span>
         )}
@@ -370,26 +373,93 @@ export const HomeView: React.FC = () => {
   const openCount = openQuizzes.length;
   const resumeIsLive = resumeQuiz ? isChallengeLiveNow(resumeQuiz, now) : false;
 
+  const heroHighlights = useMemo(() => {
+    const items: Array<{ heading: string; detail: string }> = [];
+    if (liveCount > 0) {
+      items.push({ heading: String(liveCount), detail: liveCount === 1 ? 'Live challenge now' : 'Live challenges now' });
+    }
+    if (openCount > 0) {
+      items.push({ heading: String(openCount), detail: openCount === 1 ? 'Open for registration' : 'Open for registration' });
+    }
+    if (items.length > 0 && approvedCategories.length > 0) {
+      items.push({
+        heading: String(approvedCategories.length),
+        detail: approvedCategories.length === 1 ? 'Knowledge area' : 'Knowledge areas',
+      });
+    }
+    const defaults: Array<{ heading: string; detail: string }> = [
+      { heading: 'Timed sittings', detail: 'Fair server-clocked questions' },
+      { heading: 'Independent review', detail: 'Vetted before publication' },
+      { heading: 'Verified rankings', detail: 'Earned participation records' },
+    ];
+    for (const pillar of defaults) {
+      if (items.length >= 3) break;
+      items.push(pillar);
+    }
+    return items.slice(0, 3);
+  }, [liveCount, openCount, approvedCategories.length]);
+
   return (
     <main className="quizare-public-view min-h-screen overflow-hidden bg-[var(--quizare-canvas-warm)] text-[var(--quizare-brand-ink)] dark:bg-[var(--quizare-canvas-ink)] dark:text-[var(--quizare-text-on-ink)]">
-      <section className="relative isolate overflow-hidden bg-[var(--quizare-brand-ink)] text-white">
-        <div className="absolute inset-0 opacity-70"><ChallengeArt quiz={featured ?? undefined} /></div>
-        <div className="absolute inset-0 bg-gradient-to-r from-[var(--quizare-brand-deep)] via-[var(--quizare-brand-deep)]/95 to-[var(--quizare-brand-deep)]/55" />
-        <div className="relative mx-auto grid min-h-[340px] max-w-[1240px] items-center gap-8 px-4 py-8 sm:px-6 sm:py-10 lg:min-h-[450px] lg:grid-cols-[1.06fr_0.94fr] lg:gap-10 lg:px-10 lg:py-12">
+      <section className="relative isolate overflow-hidden bg-[var(--quizare-brand-deepest)] text-white">
+        {featured?.coverImage && (
+          <img
+            src={featured.coverImage}
+            alt=""
+            referrerPolicy="no-referrer"
+            className="absolute inset-0 -z-20 h-full w-full object-cover opacity-20"
+          />
+        )}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-br from-[var(--quizare-brand-deepest)] via-[var(--quizare-brand-deep)]/95 to-[var(--quizare-brand-ink)]/90"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-24 -top-24 -z-10 h-[34rem] w-[34rem] rounded-full bg-[var(--quizare-accent-ink)]/[0.08] blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-20 top-1/2 -z-10 h-[32rem] w-[32rem] -translate-y-1/2 rounded-full border border-white/[0.06]"
+        />
+        <div className="relative mx-auto grid min-h-[380px] max-w-[1240px] items-center gap-8 px-4 py-10 sm:px-6 sm:py-12 lg:min-h-[500px] lg:grid-cols-[1.15fr_0.85fr] lg:gap-12 lg:px-10 lg:py-16">
           <div className="max-w-2xl">
-            <h1 className="max-w-2xl font-display text-[1.5rem] font-semibold leading-[1.16] tracking-[-0.03em] sm:text-[1.75rem] lg:text-[1.875rem]">Where professionals come together <span className="text-[var(--quizare-accent-ink)]">through knowledge.</span></h1>
-            <p className="mt-3 max-w-lg text-[13px] leading-5 text-white/75 sm:text-sm">Learn. Participate. Grow.</p>
-            <div className="mt-6 flex flex-wrap gap-2.5">
-              <button type="button" onClick={() => navigate('discover')} className="inline-flex min-h-12 items-center gap-2.5 whitespace-nowrap rounded-xl bg-[var(--quizare-accent-ink)] px-6 text-sm font-bold text-[var(--quizare-brand-ink)] shadow-lg shadow-black/20 transition hover:-translate-y-0.5 hover:bg-[var(--quizare-accent-hover)]"><Play className="h-4 w-4 fill-current" />Explore challenges <ArrowRight className="h-4 w-4" /></button>
-              <button type="button" onClick={() => currentUser ? navigate('dashboard') : setAuthModalOpen(true)} className="inline-flex min-h-12 items-center whitespace-nowrap rounded-xl border border-white/20 px-5 text-sm font-bold text-white transition hover:bg-white/10">{currentUser ? 'My Activity' : 'Join QUIZARE'}</button>
+            <p className="text-xs font-semibold tracking-wide text-[var(--quizare-accent-ink)]">
+              Timed professional challenges <span aria-hidden="true" className="px-1 text-white/35">·</span> Verified rankings
+            </p>
+            <h1 className="mt-3 max-w-2xl font-display text-[clamp(2rem,4vw,3.15rem)] font-bold leading-[1.07] tracking-[-0.035em] text-balance text-white">
+              Where professionals come together <span className="text-[var(--quizare-accent-ink)]">through knowledge.</span>
+            </h1>
+            <p className="mt-4 max-w-xl text-sm leading-6 text-white/80 sm:text-base sm:leading-7">
+              Prepare with structured lessons, compete in independently reviewed challenges, and build a verified record of your expertise.
+            </p>
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => navigate('discover')}
+                className="inline-flex min-h-12 items-center gap-2 whitespace-nowrap rounded-xl bg-[var(--quizare-accent-ink)] px-6 text-sm font-bold text-[var(--quizare-brand-ink)] shadow-lg shadow-black/25 transition hover:-translate-y-0.5 hover:bg-[var(--quizare-accent-hover)]"
+              >
+                Explore challenges
+                <ArrowRight className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => currentUser ? navigate('dashboard') : setAuthModalOpen(true)}
+                className="inline-flex min-h-12 items-center whitespace-nowrap rounded-xl border border-white/25 bg-white/[0.04] px-5 text-sm font-semibold text-white transition hover:border-white/40 hover:bg-white/10"
+              >
+                {currentUser ? 'My Activity' : 'Join QUIZARE'}
+              </button>
             </div>
-            <div className="mt-7 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/10 pt-5">
-              <div><p className="font-display text-lg font-bold tabular-nums sm:text-xl">{liveCount}</p><p className="mt-0.5 text-[10px] font-semibold uppercase leading-tight tracking-[0.14em] text-white/55 sm:type-eyebrow">Live now</p></div>
-              <div><p className="font-display text-lg font-bold tabular-nums sm:text-xl">{openCount}</p><p className="mt-0.5 text-[10px] font-semibold uppercase leading-tight tracking-[0.14em] text-white/55 sm:type-eyebrow">Open to join</p></div>
-              <div><p className="font-display text-lg font-bold tabular-nums sm:text-xl">{approvedCategories.length}</p><p className="mt-0.5 text-[10px] font-semibold uppercase leading-tight tracking-[0.14em] text-white/55 sm:type-eyebrow">Knowledge areas</p></div>
+            <div className="mt-8 grid grid-cols-1 gap-4 border-t border-white/12 pt-5 sm:grid-cols-3 sm:gap-6">
+              {heroHighlights.map((item) => (
+                <div key={item.detail} className="min-w-0">
+                  <p className="font-display text-base font-bold tabular-nums text-white sm:text-lg">{item.heading}</p>
+                  <p className="mt-0.5 text-xs leading-5 text-white/65">{item.detail}</p>
+                </div>
+              ))}
             </div>
           </div>
-          <div className="relative mx-auto w-full max-w-[480px] lg:ml-auto">
+          <div className="relative mx-auto w-full max-w-[460px] lg:ml-auto">
             <FeaturedQuizCard
               quiz={featured}
               now={now}

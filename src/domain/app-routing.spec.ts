@@ -15,8 +15,9 @@ describe("application URL routing", () => {
     expect(resolveRoute(path)).toEqual({ view, quizId: "" });
   });
 
-  it("resolves quiz detail, live and results URLs", () => {
+  it("resolves quiz detail, learning, live and results URLs", () => {
     expect(resolveRoute("/quizzes/quiz-123")).toEqual({ view: "quiz-details", quizId: "quiz-123" });
+    expect(resolveRoute("/quizzes/quiz-123/learn")).toEqual({ view: "quiz-learn", quizId: "quiz-123" });
     expect(resolveRoute("/quizzes/quiz-123/live")).toEqual({ view: "live-arena", quizId: "quiz-123" });
     expect(resolveRoute("/quizzes/quiz-123/results")).toEqual({ view: "results", quizId: "quiz-123" });
   });
@@ -30,6 +31,8 @@ describe("application URL routing", () => {
   it("round-trips encoded quiz identifiers", () => {
     const url = buildRoute("quiz-details", "quiz/id with spaces");
     expect(resolveRoute(url)).toEqual({ view: "quiz-details", quizId: "quiz/id with spaces" });
+    const learnUrl = buildRoute("quiz-learn", "quiz/id with spaces");
+    expect(resolveRoute(learnUrl)).toEqual({ view: "quiz-learn", quizId: "quiz/id with spaces" });
   });
 
   it("falls back safely for malformed or unknown routes", () => {

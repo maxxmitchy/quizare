@@ -88,7 +88,7 @@ export const Navbar: React.FC = () => {
           {primaryNavItems.map((item) => {
             const isActive =
               activeView === item.id ||
-              ((item.id === 'discover' && activeView === 'quiz-details') || (item.id === 'home' && activeView === 'home')) ||
+              ((item.id === 'discover' && (activeView === 'quiz-details' || activeView === 'quiz-learn')) || (item.id === 'home' && activeView === 'home')) ||
               (item.id === 'dashboard' && activeView === 'admin');
             return (
               <button
@@ -147,7 +147,7 @@ export const Navbar: React.FC = () => {
         <div className="ui-nav-menu-panel border-t px-4 py-3">
           <nav aria-label="Mobile navigation" className="flex flex-col gap-1 lg:hidden">
             {primaryNavItems.map((item) => {
-              const isActive = activeView === item.id || (item.id === 'discover' && activeView === 'quiz-details');
+              const isActive = activeView === item.id || (item.id === 'discover' && (activeView === 'quiz-details' || activeView === 'quiz-learn'));
               return (
                 <button
                   key={item.id}
