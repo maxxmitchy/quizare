@@ -66,10 +66,21 @@ async function signIn(page: Page, actor: Actor): Promise<void> {
   await page.getByLabel('Email Address').fill(actor.email);
   await page.getByLabel('Password').fill(actor.password);
   await page.getByRole('button', { name: 'Sign in with Email' }).click();
+  // A suspended account is expected to remain signed out with the auth dialog
+  // open. Treat only the explicit restriction message as the alternate valid
+  // outcome; generic authentication errors must still fail this helper.
+  const restrictedMessage = page.getByText(
+    'This account is currently suspended or disabled. Contact QUIZARE support for assistance.',
+    { exact: true },
+  );
+  const desktopSignOut = page.getByRole('button', { name: 'Sign out', exact: true });
+  await expect(restrictedMessage.or(desktopSignOut)).toBeVisible({ timeout: 30_000 });
+  if (await restrictedMessage.isVisible()) return;
+
   // The responsive navigation deliberately renders different account
   // controls: desktop shows a short account name, while compact layouts place
-  // the full profile action inside the expandable menu. Use the shared,
-  // explicit sign-out action as the authenticated-session signal.
+  // the full profile action inside the expandable menu. Use the explicit
+  // sign-out action as the authenticated-session signal.
   if (isCompact) {
     const menuButton = page.getByRole('button', { name: 'Open navigation menu' });
     await expect(menuButton).toBeVisible();
@@ -78,8 +89,7 @@ async function signIn(page: Page, actor: Actor): Promise<void> {
     await expect(mobileNavigation.getByRole('button', { name: 'Sign out', exact: true }))
       .toBeVisible({ timeout: 30_000 });
   } else {
-    await expect(page.getByRole('button', { name: 'Sign out', exact: true }))
-      .toBeVisible({ timeout: 30_000 });
+    await expect(desktopSignOut).toBeVisible({ timeout: 30_000 });
   }
 }
 
