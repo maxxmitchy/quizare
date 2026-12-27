@@ -3,11 +3,18 @@ import {
   ArrowRight,
   Award,
   Calendar,
+  Play,
   Trophy,
   User,
   Shield,
 } from 'lucide-react';
 import { formatMinorCurrency } from '../config/brand';
+import {
+  formatSittingDuration,
+  getChallengeTimingSummary,
+  isChallengeLiveNow,
+  isChallengeRegistrationOpen,
+} from '../domain/challenge-presentation';
 import { useQuizare } from '../services/QuizareContext';
 import { fetchMyProgression, type ApiMyProgression } from '../services/quizareApi';
 import { DashboardLearningOverview } from './DashboardLearningOverview';
@@ -79,13 +86,22 @@ export const DashboardView: React.FC = () => {
     );
   }
 
-  const myRegistrations = registrations.filter((r) => r.userId === currentUser.uid);
-  const registeredQuizzes = myRegistrations.flatMap((registration) =>
-    registration.quiz ? [registration.quiz] : []
-  );
+  const now = Date.now();
+  const myRegistrations = registrations.filter((r) => r.userId === currentUser.uid && r.paymentStatus !== 'REFUNDED');
+  const quizById = new Map(quizzes.map((q) => [q.id, q]));
+  const registeredQuizzes = myRegistrations.flatMap((registration) => {
+    const resolved = quizById.get(registration.quizId) ?? registration.quiz;
+    return resolved ? [resolved] : [];
+  });
   const nextQuiz =
-    registeredQuizzes.find((q) => q.status === 'REGISTRATION_OPEN') ||
-    quizzes.find((q) => q.status === 'REGISTRATION_OPEN');
+    registeredQuizzes.find((q) => isChallengeLiveNow(q, now)) ||
+    [...registeredQuizzes]
+      .filter((q) => isChallengeRegistrationOpen(q, now) || (q.status === 'REGISTRATION_CLOSED' && q.startTimeMs > now))
+      .sort((a, b) => a.startTimeMs - b.startTimeMs)[0] ||
+    quizzes.find((q) => isChallengeLiveNow(q, now)) ||
+    quizzes.find((q) => isChallengeRegistrationOpen(q, now));
+  const nextQuizIsRegistered = Boolean(nextQuiz && registeredQuizzes.some((r) => r.id === nextQuiz.id));
+  const nextQuizIsLive = Boolean(nextQuiz && isChallengeLiveNow(nextQuiz, now));
 
 
   const milestoneProgress = progression?.milestoneProgress ?? [];
@@ -160,24 +176,34 @@ export const DashboardView: React.FC = () => {
       {/* Next Recommended Action */}
       {nextQuiz && (
         <section className="flex flex-col gap-4 rounded-2xl ui-accent-panel border p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <p className="type-eyebrow ui-brand-accent">
-              {registeredQuizzes.some((r) => r.id === nextQuiz.id)
-                ? 'Next Registered Challenge'
-                : 'Suggested Next Step'}
+              {nextQuizIsRegistered
+                ? (nextQuizIsLive ? 'Live Registered Challenge' : 'Next Registered Challenge')
+                : (nextQuizIsLive ? 'Live Challenge Now' : 'Suggested Next Step')}
             </p>
             <h2 className="font-display text-lg font-semibold ui-text">
               {nextQuiz.title}
             </h2>
             <p className="text-xs ui-text-muted tabular-nums">
-              Starts {new Date(nextQuiz.startTimeMs).toLocaleString()} · {nextQuiz.questionCount} questions · {nextQuiz.questionTimerSeconds}s timer
+              {getChallengeTimingSummary(nextQuiz, now)} · {nextQuiz.questionCount} questions · {formatSittingDuration(nextQuiz.questionCount, nextQuiz.questionTimerSeconds, nextQuiz.durationSeconds)}
             </p>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {nextQuizIsRegistered && nextQuizIsLive && (
+              <button
+                type="button"
+                onClick={() => navigate('live-arena', nextQuiz.id)}
+                className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--quizare-brand-ink)] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[var(--quizare-brand-hover)] dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]"
+              >
+                <Play className="h-3.5 w-3.5 fill-current" />
+                Enter live arena
+              </button>
+            )}
             <button
               type="button"
               onClick={() => navigate('quiz-details', nextQuiz.id)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-neutral-950 px-4 py-2.5 text-xs font-medium text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-950"
+              className={'inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2.5 text-xs font-medium ' + (nextQuizIsRegistered && nextQuizIsLive ? 'ui-secondary-action border' : 'bg-neutral-950 text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-950')}
             >
               View Challenge
               <ArrowRight className="h-3.5 w-3.5" />
@@ -219,30 +245,44 @@ export const DashboardView: React.FC = () => {
               Your registered challenges could not be loaded. Use Retry above to try again.
             </p>
           ) : registeredQuizzes.length === 0 ? (
-            <p className="text-xs text-neutral-500">
-              You haven't joined a challenge yet. Discover a subject and take part.
-            </p>
+            <div className="space-y-3">
+              <p className="text-xs leading-5 text-neutral-500 dark:text-neutral-400">
+                You haven't joined a challenge yet. Discover a subject and take part.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate('discover')}
+                className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--quizare-brand-ink)] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[var(--quizare-brand-hover)] dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]"
+              >
+                Explore challenges
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
           ) : (
             <div className="divide-y ui-divider">
-              {registeredQuizzes.map((q) => (
-                <div key={q.id} className="py-3 flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold ui-text">
-                      {q.title}
-                    </p>
-                    <p className="text-xs text-neutral-500 tabular-nums">
-                      {new Date(q.startTimeMs).toLocaleString()}
-                    </p>
+              {registeredQuizzes.map((q) => {
+                const liveNow = isChallengeLiveNow(q, now);
+                const finished = q.status === 'COMPLETED' || q.status === 'RESULTS_FINALIZED';
+                return (
+                  <div key={q.id} className="flex items-center justify-between gap-3 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold ui-text">
+                        {q.title}
+                      </p>
+                      <p className="mt-0.5 text-xs text-neutral-500 tabular-nums">
+                        {getChallengeTimingSummary(q, now)} · {new Date(q.startTimeMs).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate(liveNow ? 'live-arena' : finished ? 'results' : 'quiz-details', q.id)}
+                      className={'min-h-10 shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium ' + (liveNow ? 'bg-[var(--quizare-brand-ink)] text-white dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]' : 'ui-secondary-action border')}
+                    >
+                      {liveNow ? 'Start Challenge' : finished ? 'View Results' : 'View Details'}
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => navigate(q.status === 'LIVE' ? 'live-arena' : q.status === 'COMPLETED' || q.status === 'RESULTS_FINALIZED' ? 'results' : 'quiz-details', q.id)}
-                    className="rounded-md ui-secondary-action border px-3 py-1.5 text-xs font-medium shrink-0"
-                  >
-                    {q.status === 'LIVE' ? 'Start Challenge' : q.status === 'COMPLETED' || q.status === 'RESULTS_FINALIZED' ? 'View Results' : 'View Details'}
-                  </button>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
