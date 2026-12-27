@@ -29,7 +29,7 @@ function anonymousLegacyProgress(): LearningLessonWithProgress[] {
   }));
 }
 function parsePublishedDynamicLesson(snapshot: DocumentSnapshot): NormalizedDynamicLesson | null {
-  if (!snapshot.exists) return null;
+  if (!snapshot.exists || snapshot.data()?.deletedAtMs) return null;
   return normalizePublishedDynamicLesson(snapshot.id, snapshot.data() as Record<string, unknown> | undefined);
 }
 async function getDynamicLesson(lessonId: string) {
@@ -300,7 +300,7 @@ learningRouter.get("/catalog", async (req, res, next) => {
         ? []
         : (await adminDb.collection("learn_courses").where("status", "==", "PUBLISHED").get()).docs;
     const dynamicCourseIds = new Set(courseDocs.filter((doc) => doc.exists).map((doc) => doc.id));
-    const publishedCourseDocs = courseDocs.filter((doc) => doc.exists && doc.data()?.status === "PUBLISHED");
+    const publishedCourseDocs = courseDocs.filter((doc) => doc.exists && !doc.data()?.deletedAtMs && doc.data()?.status === "PUBLISHED");
     const linkedLessonIds = new Set<string>();
 
     for (const doc of publishedCourseDocs) {
@@ -393,10 +393,10 @@ learningRouter.get("/courses/:courseId", async (req, res, next) => {
       return res.status(404).json({ error: { code: "COURSE_NOT_FOUND", message: "The requested published course does not exist." } });
     }
     const dynamicCourseSnap = await adminDb.collection("learn_courses").doc(courseId).get();
-    if (dynamicCourseSnap.exists && dynamicCourseSnap.data()?.status !== "PUBLISHED") {
+    if (dynamicCourseSnap.exists && (dynamicCourseSnap.data()?.deletedAtMs || dynamicCourseSnap.data()?.status !== "PUBLISHED")) {
       return res.status(404).json({ error: { code: "COURSE_NOT_FOUND", message: "The requested published course does not exist." } });
     }
-    if (dynamicCourseSnap.exists && dynamicCourseSnap.data()?.status === "PUBLISHED") {
+    if (dynamicCourseSnap.exists && !dynamicCourseSnap.data()?.deletedAtMs && dynamicCourseSnap.data()?.status === "PUBLISHED") {
       const uid = req.firebaseUser?.uid;
       const courseData = dynamicCourseSnap.data() as Record<string, unknown>;
       const normalizedModules = normalizeDynamicCourseModules(courseData.modules);

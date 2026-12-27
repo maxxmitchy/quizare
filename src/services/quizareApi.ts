@@ -1571,3 +1571,15 @@ export async function fetchOperationsDiagnostics(): Promise<ApiOperationsDiagnos
   return apiRequest<ApiOperationsDiagnostics>("/v1/admin/operations/diagnostics");
 }
 
+
+export type AdminTrashKind = "challenges" | "questions" | "courses" | "lessons" | "taxonomy";
+export type AdminTrashItem = { id: string; kind: AdminTrashKind; parentId?: string; title: string; deletedAtMs: number; deletedBy?: string | null; deleteReason?: string; previousStatus?: string | null };
+export async function fetchAdminContentTrash() {
+  return apiRequest<{ items: AdminTrashItem[]; count: number }>("/v1/admin/content-trash?limit=100");
+}
+export async function softDeleteAdminContent(kind: AdminTrashKind, id: string, reason: string, parentId?: string) {
+  return apiRequest<{ deleted: boolean; kind: AdminTrashKind; id: string }>(`/v1/admin/content-trash/${kind}/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ reason, ...(parentId ? { parentId } : {}) }) });
+}
+export async function restoreAdminContent(item: AdminTrashItem, reason: string) {
+  return apiRequest<{ restored: boolean; kind: AdminTrashKind; id: string }>(`/v1/admin/content-trash/${item.kind}/${encodeURIComponent(item.id)}/restore`, { method: "POST", body: JSON.stringify({ reason, ...(item.parentId ? { parentId: item.parentId } : {}) }) });
+}

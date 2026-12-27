@@ -16,7 +16,7 @@ export class FirestoreAttemptStartRepository implements AttemptStartRepository {
         transaction.get(quizRef),
       ]);
 
-      if (!currentQuiz.exists || (!input.isAdminPreview && currentQuiz.data()?.status !== "LIVE")) {
+      if (!currentQuiz.exists || currentQuiz.data()?.deletedAtMs || (!input.isAdminPreview && currentQuiz.data()?.status !== "LIVE")) {
         throw Object.assign(
           new Error("This competition has closed and is no longer accepting new attempts."),
           { status: 409, code: "COMPETITION_NOT_LIVE" },

@@ -169,7 +169,8 @@ discoveryRouter.get("/challenges", asyncRoute(async (req, res) => {
     .orderBy("createdAtMs", "desc")
     .limit(1)
     .get();
-  const featured = !featuredSnapshot || featuredSnapshot.empty ? null : toPublicQuiz(featuredSnapshot.docs[0]!);
+  const featuredDoc = !featuredSnapshot || featuredSnapshot.empty ? null : featuredSnapshot.docs[0]!;
+  const featured = featuredDoc && !featuredDoc.data().deletedAtMs ? toPublicQuiz(featuredDoc) : null;
 
   return res.json({
     items: selected.map(toPublicQuiz),
@@ -186,6 +187,7 @@ discoveryRouter.get("/challenges/:quizId", asyncRoute(async (req, res) => {
   const snapshot = await adminDb.collection("quizzes").doc(quizId).get();
   if (!snapshot.exists) return res.status(404).json({ error: { code: "CHALLENGE_NOT_FOUND", message: "Challenge not found." } });
   const quiz = snapshot.data()!;
+  if (quiz.deletedAtMs) return res.status(404).json({ error: { code: "CHALLENGE_NOT_FOUND", message: "Challenge not found." } });
   const allowCancelledInstantLink = isAdminInstantCompetition(quiz) && quiz.status === "CANCELLED";
   if (quiz.visibility !== "PUBLIC" || (!(PUBLIC_STATUSES as readonly string[]).includes(String(quiz.status)) && !allowCancelledInstantLink)) {
     return res.status(404).json({ error: { code: "CHALLENGE_NOT_FOUND", message: "Challenge not found." } });

@@ -178,7 +178,7 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
         const activeQuestionIds = Array.isArray(quiz.questionDocumentIds)
           ? new Set(quiz.questionDocumentIds.filter((id: unknown): id is string => typeof id === "string"))
           : null;
-        const activeQuestionDocs = questionSnapshot.docs.filter((item) => !activeQuestionIds || activeQuestionIds.has(item.id));
+        const activeQuestionDocs = questionSnapshot.docs.filter((item) => (!activeQuestionIds || activeQuestionIds.has(item.id)) && !item.data().deletedAtMs);
         if (activeQuestionDocs.length !== Number(quiz.questionCount)) {
           return fail(res, 409, "QUESTION_SET_UNAVAILABLE", "The approved question set is incomplete. Contact the competition host.");
         }
@@ -241,7 +241,7 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
     const activeQuestionIds = Array.isArray(quiz.questionDocumentIds)
       ? new Set(quiz.questionDocumentIds.filter((id: unknown): id is string => typeof id === "string"))
       : null;
-    const activeQuestionDocs = questionSnapshot.docs.filter((item) => !activeQuestionIds || activeQuestionIds.has(item.id));
+    const activeQuestionDocs = questionSnapshot.docs.filter((item) => (!activeQuestionIds || activeQuestionIds.has(item.id)) && !item.data().deletedAtMs);
     const questions = activeQuestionDocs.map((item) => item.id);
     if (questions.length !== Number(quiz.questionCount)) {
       return fail(res, 409, "QUESTION_SET_UNAVAILABLE", "The approved question set is incomplete. Contact the competition host.");

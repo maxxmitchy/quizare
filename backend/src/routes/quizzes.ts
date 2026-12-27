@@ -509,6 +509,7 @@ quizzesRouter.get("/mine", asyncRoute(async (req, res) => {
     for (const item of page.docs) unique.set(item.id, item);
   }
   const quizzes = Array.from(unique.values())
+    .filter((item) => !item.data().deletedAtMs)
     .map((item) => quizFromDoc(item.data()))
     .sort((a, b) => b.createdAtMs - a.createdAtMs || String(b.id).localeCompare(String(a.id)));
   const questionsByQuiz: Record<string, unknown[]> = {};
@@ -1263,6 +1264,7 @@ quizzesRouter.get("/:quizId", asyncRoute(async (req, res) => {
   const snapshot = await adminDb.collection("quizzes").doc(String(req.params.quizId ?? "")).get();
   if (!snapshot.exists) return fail(res, 404, "QUIZ_NOT_FOUND", "Quiz not found.");
   const quiz = quizFromDoc(snapshot.data()!);
+  if (quiz.deletedAtMs && !user.isAdmin) return fail(res, 404, "QUIZ_NOT_FOUND", "Quiz not found.");
   if (quiz.visibility === "PRIVATE" && ![quiz.creatorId, quiz.reviewerId, quiz.moderatorId].includes(user.uid) && !user.isAdmin && !user.isModerator) {
     const inviteCode = typeof req.query.inviteCode === "string" ? req.query.inviteCode.trim().toUpperCase() : "";
     const invitation = inviteCode

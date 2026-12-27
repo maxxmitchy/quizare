@@ -218,9 +218,12 @@ learnContentRouter.get("/content", async (req, res, next) => {
     let query = collection.orderBy("updatedAtMs", "desc").orderBy(FieldPath.documentId(), "desc");
     if (cursor) query = query.startAfter(cursor.updatedAtMs, cursor.id);
     const snapshot = await query.limit(rawLimit + 1).get();
-    const hasMore = snapshot.docs.length > rawLimit;
-    const docs = hasMore ? snapshot.docs.slice(0, rawLimit) : snapshot.docs;
-    const last = docs[docs.length - 1];
+    const hasMoreRaw = snapshot.docs.length > rawLimit;
+    const scannedDocs = hasMoreRaw ? snapshot.docs.slice(0, rawLimit) : snapshot.docs;
+    const visibleDocs = scannedDocs.filter((doc) => !doc.data().deletedAtMs);
+    const hasMore = hasMoreRaw || visibleDocs.length > rawLimit;
+    const docs = visibleDocs.slice(0, rawLimit);
+    const last = scannedDocs[scannedDocs.length - 1];
     const nextCursor = hasMore && last ? Buffer.from(JSON.stringify({ updatedAtMs: last.get("updatedAtMs"), id: last.id })).toString("base64url") : null;
     return res.status(200).json({ kind, items: docs.map((doc) => doc.data()), nextCursor, hasMore });
   } catch (error) {
@@ -424,11 +427,6 @@ learnContentRouter.post("/:kind/:id/archive", async (req, res, next) => {
       const old = snap.data()!;
       if (old.version !== expectedVersion) throw Object.assign(new Error("This content changed. Refresh it before archiving."), { status: 409, code: "LEARN_CONTENT_VERSION_CONFLICT" });
       if (old.status === "ARCHIVED") throw Object.assign(new Error("This content is already archived."), { status: 409, code: "LEARN_CONTENT_ALREADY_ARCHIVED" });
-      if (kind === "lessons") {
-        const courses = await tx.get(adminDb.collection("learn_courses").where("status", "==", "PUBLISHED"));
-        const referenced = courses.docs.some((course) => (course.data().modules ?? []).some((module: { lessonIds: string[] }) => module.lessonIds.includes(id)));
-        if (referenced) throw Object.assign(new Error("Remove this lesson from published courses before archiving it."), { status: 409, code: "LEARN_LESSON_IN_PUBLISHED_COURSE" });
-      }
       const next = { ...old, title: String(old.title ?? ""), status: "ARCHIVED", version: Number(old.version) + 1, updatedAtMs: Date.now(), updatedBy: req.firebaseUser!.uid };
       tx.set(ref, next);
       tx.create(ref.collection("versions").doc(String(next.version)), { ...next, savedAt: FieldValue.serverTimestamp() });

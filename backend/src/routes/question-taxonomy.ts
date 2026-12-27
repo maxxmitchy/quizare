@@ -62,7 +62,8 @@ questionTaxonomyRouter.get("/", async (req, res, next) => {
     const nodes = await store.listNodes({ includeInactive });
     // Counts are derived from canonical question records and never stored on
     // taxonomy documents, so edits/deactivation cannot disturb historical links.
-    const nodesWithCounts = await Promise.all(nodes.map(async (node) => {
+    const visibleNodes = nodes.filter((node) => !(node as typeof node & { deletedAtMs?: number }).deletedAtMs);
+    const nodesWithCounts = await Promise.all(visibleNodes.map(async (node) => {
       const field = node.level === "SUBJECT" ? "taxonomy.subjectId"
         : node.level === "TOPIC" ? "taxonomy.topicId" : "taxonomy.subtopicId";
       const aggregate = await adminDb.collection("master_questions").where(field, "==", node.id).count().get();
@@ -77,7 +78,7 @@ questionTaxonomyRouter.get("/:nodeId", async (req, res, next) => {
     if (!requireAdministrator(req.firebaseUser!, res)) return;
     const id = clean(req.params.nodeId, 80);
     const node = await store.getNode(id);
-    if (!node) return fail(res, 404, "TAXONOMY_NOT_FOUND", "The requested taxonomy node does not exist.");
+    if (!node || (node as typeof node & { deletedAtMs?: number }).deletedAtMs) return fail(res, 404, "TAXONOMY_NOT_FOUND", "The requested taxonomy node does not exist.");
     return res.json({ node });
   } catch (error) { next(error); }
 });

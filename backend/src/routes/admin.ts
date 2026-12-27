@@ -8,6 +8,107 @@ import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 export const adminRouter = Router();
 adminRouter.use(requireAuth, requireVerifiedEmail);
 
+const CONTENT_TRASH_COLLECTIONS: Record<string, string> = {
+  challenges: "quizzes", courses: "learn_courses", lessons: "learn_lessons", taxonomy: "question_taxonomy",
+};
+
+adminRouter.get("/content-trash", async (req, res, next) => {
+  try {
+    const user = req.firebaseUser!;
+    if (!isAdmin(user)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 50));
+    const entries: Array<Record<string, unknown>> = [];
+    for (const [kind, collection] of Object.entries(CONTENT_TRASH_COLLECTIONS)) {
+      const page = await adminDb.collection(collection).where("deletedAtMs", ">", 0).orderBy("deletedAtMs", "desc").limit(limit).get();
+      for (const doc of page.docs) entries.push({ id: doc.id, kind, title: String(doc.data().title ?? doc.data().name ?? doc.id), deletedAtMs: doc.data().deletedAtMs, deletedBy: doc.data().deletedBy ?? null, deleteReason: doc.data().deleteReason ?? "", previousStatus: doc.data().deletedPreviousStatus ?? null });
+    }
+    const questionPage = await adminDb.collectionGroup("questions").where("deletedAtMs", ">", 0).orderBy("deletedAtMs", "desc").limit(limit).get();
+    for (const doc of questionPage.docs) entries.push({ id: doc.id, kind: "questions", parentId: doc.ref.parent.parent?.id ?? "", title: String(doc.data().prompt ?? doc.data().question ?? doc.id), deletedAtMs: doc.data().deletedAtMs, deletedBy: doc.data().deletedBy ?? null, deleteReason: doc.data().deleteReason ?? "" });
+    entries.sort((a,b) => Number(b.deletedAtMs) - Number(a.deletedAtMs));
+    return res.json({ items: entries.slice(0, limit), count: entries.length });
+  } catch (error) { next(error); }
+});
+
+adminRouter.post("/content-trash/:kind/:id", async (req, res, next) => {
+  try {
+    const user = req.firebaseUser!;
+    if (!isAdmin(user)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
+    const kind = String(req.params.kind), id = clean(req.params.id, 128), reason = clean(req.body?.reason, 500);
+    if (!id || reason.length < 8) return fail(res, 400, "DELETE_REASON_REQUIRED", "Provide a deletion reason of at least eight characters.");
+    const now = Date.now();
+    const metadata = { deletedAtMs: now, deletedBy: user.uid, deleteReason: reason, updatedAtMs: now, updatedBy: user.uid };
+    let ref: FirebaseFirestore.DocumentReference;
+    if (kind === "questions") {
+      const parentId = clean(req.body?.parentId, 128);
+      if (!parentId) return fail(res, 400, "QUESTION_PARENT_REQUIRED", "The parent challenge is required to delete a challenge question.");
+      ref = adminDb.collection("quizzes").doc(parentId).collection("questions").doc(id);
+      await adminDb.runTransaction(async tx => {
+        const [question, quiz] = await Promise.all([tx.get(ref), tx.get(ref.parent.parent!)]);
+        if (!question.exists || !quiz.exists) throw Object.assign(new Error("Question or parent challenge not found."), { status: 404, code: "CONTENT_NOT_FOUND" });
+        tx.update(ref, metadata);
+        tx.create(adminDb.collection("audit_logs").doc(), { ...audit(user, "CONTENT_SOFT_DELETED", id, `Soft-deleted question from challenge ${parentId}: ${reason}`), createdAt: FieldValue.serverTimestamp() });
+      });
+      return res.json({ deleted: true, kind, id });
+    }
+    const collection = CONTENT_TRASH_COLLECTIONS[kind];
+    if (!collection) return fail(res, 404, "CONTENT_KIND_NOT_FOUND", "This content type cannot be soft-deleted.");
+    ref = adminDb.collection(collection).doc(id);
+    await adminDb.runTransaction(async tx => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) throw Object.assign(new Error("Content not found."), { status: 404, code: "CONTENT_NOT_FOUND" });
+      const old = snap.data()!;
+      if (old.deletedAtMs) throw Object.assign(new Error("This content is already in Recently Deleted."), { status: 409, code: "CONTENT_ALREADY_DELETED" });
+      const update: Record<string, unknown> = { ...metadata };
+      if (kind === "courses" || kind === "lessons") {
+        update.deletedPreviousStatus = old.status ?? "DRAFT";
+        update.status = "ARCHIVED";
+        update.version = Number(old.version ?? 0) + 1;
+      }
+      if (kind === "taxonomy") { update.deletedPreviousActive = old.active === true; update.active = false; }
+      tx.update(ref, update);
+      tx.create(adminDb.collection("audit_logs").doc(), { ...audit(user, "CONTENT_SOFT_DELETED", id, `Soft-deleted ${kind.slice(0,-1)} ${String(old.title ?? old.name ?? id)}: ${reason}`), createdAt: FieldValue.serverTimestamp() });
+    });
+    return res.json({ deleted: true, kind, id });
+  } catch (error) { next(error); }
+});
+
+adminRouter.post("/content-trash/:kind/:id/restore", async (req, res, next) => {
+  try {
+    const user = req.firebaseUser!;
+    if (!isAdmin(user)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
+    const kind = String(req.params.kind), id = clean(req.params.id, 128), reason = clean(req.body?.reason, 500);
+    if (reason.length < 8) return fail(res, 400, "RESTORE_REASON_REQUIRED", "Provide a restoration reason of at least eight characters.");
+    const now = Date.now();
+    if (kind === "questions") {
+      const parentId = clean(req.body?.parentId, 128);
+      if (!parentId) return fail(res, 400, "QUESTION_PARENT_REQUIRED", "The parent challenge is required to restore this question.");
+      const quizRef = adminDb.collection("quizzes").doc(parentId), questionRef = quizRef.collection("questions").doc(id);
+      await adminDb.runTransaction(async tx => {
+        const [question, quiz] = await Promise.all([tx.get(questionRef), tx.get(quizRef)]);
+        if (!question.exists || !quiz.exists || !question.data()?.deletedAtMs) throw Object.assign(new Error("Deleted question or parent challenge not found."), { status: 404, code: "DELETED_CONTENT_NOT_FOUND" });
+        // The original questionDocumentIds array and orderIndex are intentionally unchanged.
+        tx.update(questionRef, { deletedAtMs: FieldValue.delete(), deletedBy: FieldValue.delete(), deleteReason: FieldValue.delete(), updatedAtMs: now });
+        tx.create(adminDb.collection("audit_logs").doc(), { ...audit(user, "CONTENT_RESTORED", id, `Restored question in challenge ${parentId}: ${reason}`), createdAt: FieldValue.serverTimestamp() });
+      });
+      return res.json({ restored: true, kind, id });
+    }
+    const collection = CONTENT_TRASH_COLLECTIONS[kind];
+    if (!collection) return fail(res, 404, "CONTENT_KIND_NOT_FOUND", "This content type cannot be restored.");
+    const ref = adminDb.collection(collection).doc(id);
+    await adminDb.runTransaction(async tx => {
+      const snap = await tx.get(ref);
+      if (!snap.exists || !snap.data()?.deletedAtMs) throw Object.assign(new Error("Deleted content not found."), { status: 404, code: "DELETED_CONTENT_NOT_FOUND" });
+      const old = snap.data()!;
+      const update: Record<string, unknown> = { deletedAtMs: FieldValue.delete(), deletedBy: FieldValue.delete(), deleteReason: FieldValue.delete(), updatedAtMs: now, updatedBy: user.uid };
+      if (kind === "courses" || kind === "lessons") { update.status = old.deletedPreviousStatus ?? "DRAFT"; update.deletedPreviousStatus = FieldValue.delete(); update.version = Number(old.version ?? 0) + 1; }
+      if (kind === "taxonomy") { update.active = old.deletedPreviousActive === true; update.deletedPreviousActive = FieldValue.delete(); }
+      tx.update(ref, update);
+      tx.create(adminDb.collection("audit_logs").doc(), { ...audit(user, "CONTENT_RESTORED", id, `Restored ${kind.slice(0,-1)} ${String(old.title ?? old.name ?? id)}: ${reason}`), createdAt: FieldValue.serverTimestamp() });
+    });
+    return res.json({ restored: true, kind, id });
+  } catch (error) { next(error); }
+});
+
 const fail = (res: import("express").Response, status: number, code: string, message: string) =>
   res.status(status).json({ error: { code, message } });
 const clean = (value: unknown, max: number) => typeof value === "string" ? value.trim().slice(0, max) : "";
