@@ -278,7 +278,7 @@ test("quiz with one individual lesson attached renders only the standalone lesso
   await expect(page.getByText("Standalone lesson body content rendered cleanly.")).toBeVisible();
   await page.getByRole("button", { name: "Close lesson introduction" }).click();
   const challengeBreadcrumb = page.getByRole("navigation", { name: "Breadcrumb" })
-    .getByRole("button", { name: `Back to ${quiz.title}` });
+    .getByRole("button", { name: "Back to " + quiz.title });
   await challengeBreadcrumb.hover();
   expect(await challengeBreadcrumb.evaluate((element) => getComputedStyle(element).backgroundColor))
     .not.toBe("rgb(255, 255, 255)");
