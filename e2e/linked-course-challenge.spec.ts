@@ -132,15 +132,158 @@ test("quiz with one individual lesson attached renders only the standalone lesso
   await page.goto("/quizzes/" + quiz.id);
   await expect(page.getByRole("heading", { name: quiz.title, exact: true })).toBeVisible();
   expect(requestedCatalogUrls).toEqual([]);
-  await page.getByTestId("open-challenge-preparation-button").click();
-  await expect(page).toHaveURL(new RegExp(`/quizzes/${quiz.id}/learn$`));
+  const openPreparationButton = page.getByTestId("open-challenge-preparation-button");
+  await openPreparationButton.hover();
+  expect(await openPreparationButton.evaluate((element) => getComputedStyle(element).backgroundColor))
+    .not.toBe("rgb(255, 255, 255)");
+  await openPreparationButton.click();
+  await expect(page).toHaveURL(new RegExp(`/quizzes/${quiz.id}/learnimport { expect, test, type Page } from "@playwright/test";
+
+function makeQuiz(overrides: Record<string, unknown> = {}) {
+  const now = Date.now();
+  return {
+    id: "quiz-linked-course-regression",
+    title: "Challenge with linked course",
+    description: "Browser regression for challenge learning pathways.",
+    categoryId: "category-regression",
+    categoryName: "Regression",
+    difficulty: "INTERMEDIATE",
+    visibility: "PUBLIC",
+    status: "REGISTRATION_OPEN",
+    creatorId: "creator-regression",
+    creatorName: "Regression Creator",
+    reviewerId: "reviewer-regression",
+    reviewerName: "Regression Reviewer",
+    startTimeMs: now + 86_400_000,
+    registrationDeadlineMs: now + 43_200_000,
+    questionTimerSeconds: 20,
+    entryFeeMinor: 0,
+    currency: "NGN",
+    questionCount: 5,
+    registeredCount: 12,
+    prizeSplit: { firstPercent: 60, secondPercent: 30, thirdPercent: 10 },
+    scoringConfig: { pointsPerCorrect: 10, negativeMarking: 0, tieBreakerRule: "FASTEST_TOTAL_TIME" },
+    tags: ["regression"],
+    learningCourseIds: [],
+    learningLessonIds: [],
+    learningTopicIds: [],
+    reviewerApproved: true,
+    questionFlags: [],
+    createdAtMs: now,
+    updatedAtMs: now,
+    ...overrides,
+  };
+}
+
+async function mockChallengeRoutes(page: Page, quiz: ReturnType<typeof makeQuiz>) {
+  await page.route("**/v1/discovery/challenges**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/" + quiz.id)) {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ quiz }) });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ items: [quiz], featured: quiz, nextCursor: null }),
+    });
+  });
+  await page.route("**/v1/learn/taxonomy", async (route) => {
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ nodes: [] }) });
+  });
+}
+
+test("quiz with no linked learning content opens cleanly without requesting the learning catalog", async ({ page }) => {
+  const quiz = makeQuiz({
+    id: "quiz-no-learning",
+    title: "Challenge without learning links",
+    learningCourseIds: [],
+    learningLessonIds: [],
+  });
+  const catalogRequests: string[] = [];
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+
+  await mockChallengeRoutes(page, quiz);
+  await page.route("**/v1/learn/catalog**", async (route) => {
+    catalogRequests.push(route.request().url());
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ schemaVersion: 1, courses: [], lessons: [], standaloneLessons: [], summary: { publishedCourses: 0, totalLessons: 0, completedLessons: 0 } }) });
+  });
+
+  await page.goto("/quizzes/" + quiz.id);
+  await expect(page.getByRole("heading", { name: quiz.title, exact: true })).toBeVisible();
+  expect(catalogRequests).toEqual([]);
+  expect(pageErrors).toEqual([]);
+});
+
+test("quiz with one individual lesson attached renders only the standalone lesson and opens it", async ({ page }) => {
+  const lessonId = "lesson-3c569f16";
+  const quiz = makeQuiz({
+    id: "quiz-single-lesson",
+    title: "Challenge with individual lesson",
+    learningCourseIds: [],
+    learningLessonIds: [lessonId],
+  });
+  const lesson = {
+    id: lessonId,
+    title: "Standalone preparation lesson",
+    summary: "A focused single lesson linked directly to this challenge.",
+    estimatedMinutes: 10,
+    objective: "Master one specific concept before competing.",
+    sections: [{
+      id: "slide-standalone",
+      heading: "Core principle",
+      body: "Standalone lesson body content rendered cleanly.",
+      takeaways: ["Focused takeaway"],
+      images: [],
+      links: [],
+    }],
+    exercise: { prompt: "Apply the principle.", deliverable: "One paragraph." },
+    progress: "not_started",
+    startedAtMs: null,
+    completedAtMs: null,
+    currentSlideIndex: 0,
+    locked: false,
+  };
+  const requestedCatalogUrls: string[] = [];
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+
+  await mockChallengeRoutes(page, quiz);
+  await page.route("**/v1/learn/catalog**", async (route) => {
+    requestedCatalogUrls.push(route.request().url());
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        schemaVersion: 1,
+        courses: [],
+        lessons: [lesson],
+        standaloneLessons: [lesson],
+        summary: { publishedCourses: 0, totalLessons: 1, completedLessons: 0 },
+      }),
+    });
+  });
+  await page.route("**/v1/learn/lessons/" + lessonId, async (route) => {
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ lesson }) });
+  });
+
+  await page.goto("/quizzes/" + quiz.id);
+  await expect(page.getByRole("heading", { name: quiz.title, exact: true })).toBeVisible();
+  expect(requestedCatalogUrls).toEqual([]);
+));
   await expect(page.getByText(lesson.title, { exact: true })).toBeVisible();
   await expect(page.getByText("Standalone lesson", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /Open lesson/i }).click();
   await expect(page.getByRole("dialog", { name: lesson.title })).toBeVisible();
   await expect(page.getByText("Standalone lesson body content rendered cleanly.")).toBeVisible();
   await page.getByRole("button", { name: "Close lesson introduction" }).click();
-  await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("button", { name: `Back to ${quiz.title}` }).click();
+  const challengeBreadcrumb = page.getByRole("navigation", { name: "Breadcrumb" })
+    .getByRole("button", { name: `Back to ${quiz.title}` });
+  await challengeBreadcrumb.hover();
+  expect(await challengeBreadcrumb.evaluate((element) => getComputedStyle(element).backgroundColor))
+    .not.toBe("rgb(255, 255, 255)");
+  await challengeBreadcrumb.click();
   await expect(page).toHaveURL(new RegExp(`/quizzes/${quiz.id}$`));
   await expect(page.getByRole("heading", { name: quiz.title, exact: true })).toBeVisible();
   expect(requestedCatalogUrls).toHaveLength(1);
