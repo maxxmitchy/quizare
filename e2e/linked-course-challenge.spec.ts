@@ -271,7 +271,6 @@ test("quiz with one individual lesson attached renders only the standalone lesso
   await page.goto("/quizzes/" + quiz.id);
   await expect(page.getByRole("heading", { name: quiz.title, exact: true })).toBeVisible();
   expect(requestedCatalogUrls).toEqual([]);
-));
   await expect(page.getByText(lesson.title, { exact: true })).toBeVisible();
   await expect(page.getByText("Standalone lesson", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /Open lesson/i }).click();
