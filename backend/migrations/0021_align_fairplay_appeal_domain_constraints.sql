@@ -28,6 +28,7 @@ ALTER TABLE fairplay_disqualification_appeals
       status IN ('UPHELD', 'OVERTURNED_CORRECTION_REQUIRED', 'DISMISSED')
       AND decided_at_ms IS NOT NULL
       AND decided_by IS NOT NULL
+      AND decision_note IS NOT NULL
       AND char_length(btrim(decision_note)) >= 12
       AND char_length(decision_note) <= 1000
     )
