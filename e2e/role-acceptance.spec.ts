@@ -604,7 +604,7 @@ test('creator and reviewer complete publishing while platform moderation remains
     await openDiscoveredChallenge(participantSession.page, title);
     await navigate(participantSession.page, 'Rankings');
     await expect(participantSession.page.getByRole('heading', { name: 'Your challenge result', exact: true })).toBeVisible();
-    await expect(participantSession.page.getByText(/human FairPlay review/i).first()).toBeVisible();
+    await expect(participantSession.page.getByText(/human FairPlay review/i)).toBeVisible();
     const appealNote = participantSession.page.getByPlaceholder('Explain any circumstances the moderator should consider…');
     await appealNote.fill('I experienced an unstable connection during the timed attempt; please review the session context.');
     await participantSession.page.getByRole('button', { name: 'Submit appeal', exact: true }).click();
