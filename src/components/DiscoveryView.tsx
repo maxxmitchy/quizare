@@ -402,7 +402,7 @@ export const DiscoveryView: React.FC = () => {
                   )}
                 </button>
               </div>
-              <label className="flex shrink-0 items-center">
+              <label className="hidden shrink-0 items-center sm:flex">
                 <span className="sr-only">Sort challenges</span>
                 <select
                   aria-label="Sort challenges"
@@ -419,7 +419,7 @@ export const DiscoveryView: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0" role="group" aria-label="Filter by status">
+          <div className="hidden gap-2 overflow-x-auto pb-1 sm:flex sm:flex-wrap sm:overflow-visible sm:pb-0" role="group" aria-label="Filter by status">
             {statusTabs.map((tab) => (
               <FilterChip key={tab.value} active={status === tab.value} onClick={() => setStatus(tab.value)}>
                 {tab.label}
@@ -428,7 +428,7 @@ export const DiscoveryView: React.FC = () => {
           </div>
 
           {approvedCategories.length > 0 && (
-            <div className="flex gap-1.5 overflow-x-auto border-b border-[var(--quizare-brand-ink)]/10 pb-3 dark:border-white/10 sm:flex-wrap sm:overflow-visible" role="group" aria-label="Filter by discipline">
+            <div className="hidden gap-1.5 overflow-x-auto border-b border-[var(--quizare-brand-ink)]/10 pb-3 dark:border-white/10 sm:flex sm:flex-wrap sm:overflow-visible" role="group" aria-label="Filter by discipline">
               <button
                 type="button"
                 onClick={() => selectCategory('ALL')}
@@ -453,6 +453,36 @@ export const DiscoveryView: React.FC = () => {
 
           {filtersOpen && (
             <div className="flex flex-col gap-4 rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] sm:flex-row sm:flex-wrap sm:items-end">
+              <div className="sm:hidden">
+                <p className="type-field-label text-neutral-500">Challenge status</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {statusTabs.map((tab) => (
+                    <FilterChip key={tab.value} active={status === tab.value} onClick={() => setStatus(tab.value)}>
+                      {tab.label}
+                    </FilterChip>
+                  ))}
+                </div>
+              </div>
+              {approvedCategories.length > 0 && (
+                <div className="sm:hidden">
+                  <p className="type-field-label text-neutral-500">Discipline</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button type="button" onClick={() => selectCategory('ALL')} aria-pressed={category === 'ALL'} className={'min-h-10 rounded-lg border px-3 py-2 text-[11px] font-bold transition ' + (category === 'ALL' ? 'border-[var(--quizare-accent-ink)] bg-[var(--quizare-accent-ink)]/15 text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]' : 'border-neutral-200 text-neutral-600 dark:border-white/10 dark:text-neutral-300')}>All disciplines</button>
+                    {approvedCategories.map((item) => (
+                      <button key={item.id} type="button" onClick={() => selectCategory(item.id)} aria-pressed={category === item.id} className={'min-h-10 rounded-lg border px-3 py-2 text-[11px] font-bold transition ' + (category === item.id ? 'border-[var(--quizare-accent-ink)] bg-[var(--quizare-accent-ink)]/15 text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]' : 'border-neutral-200 text-neutral-600 dark:border-white/10 dark:text-neutral-300')}>{item.name}</button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <label className="min-w-[180px] flex-1 type-field-label text-neutral-500 sm:hidden">
+                Sort challenges
+                <select value={sortBy} onChange={(event) => setSortBy(event.target.value as DiscoverySortOption)} className="mt-1.5 h-11 w-full rounded-lg border border-neutral-200 bg-white px-3 text-xs text-[var(--quizare-brand-ink)] outline-none dark:border-white/10 dark:bg-[var(--quizare-canvas-ink)] dark:text-white">
+                  <option value="RECOMMENDED">Recommended</option>
+                  <option value="STARTING_SOON">Starting soon</option>
+                  <option value="MOST_JOINED">Most joined</option>
+                  <option value="NEWEST">Newest</option>
+                </select>
+              </label>
               <label className="min-w-[180px] flex-1 type-field-label text-neutral-500">
                 Difficulty
                 <select
