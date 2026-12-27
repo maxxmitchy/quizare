@@ -73,18 +73,23 @@ async function signIn(page: Page, actor: Actor): Promise<void> {
     'This account is currently suspended or disabled. Contact QUIZARE support for assistance.',
     { exact: true },
   );
+  const signInSubmitButton = page.getByRole('button', { name: 'Sign in with Email', exact: true });
   const desktopSignOut = page.getByRole('button', { name: 'Sign out', exact: true });
-  await expect(restrictedMessage.or(desktopSignOut)).toBeVisible({ timeout: 30_000 });
+
+  // A successful mobile sign-in closes the dialog, but the account action is
+  // intentionally hidden inside the collapsed navigation menu. Wait for the
+  // dialog to close (or the explicit suspension message), not for a hidden
+  // sign-out control that cannot become visible until the menu is opened.
+  await expect.poll(async () => {
+    if (await restrictedMessage.isVisible()) return 'restricted';
+    return !(await signInSubmitButton.isVisible()) ? 'authenticated' : 'pending';
+  }, { timeout: 30_000 }).not.toBe('pending');
   if (await restrictedMessage.isVisible()) return;
 
-  // The responsive navigation deliberately renders different account
-  // controls: desktop shows a short account name, while compact layouts place
-  // the full profile action inside the expandable menu. Use the explicit
-  // sign-out action as the authenticated-session signal.
   if (isCompact) {
-    const menuButton = page.getByRole('button', { name: 'Open navigation menu' });
+    const menuButton = page.getByRole('button', { name: /navigation menu/ });
     await expect(menuButton).toBeVisible();
-    await menuButton.click();
+    if (await menuButton.getAttribute('aria-expanded') !== 'true') await menuButton.click();
     const mobileNavigation = page.getByRole('navigation', { name: 'Mobile navigation' });
     await expect(mobileNavigation.getByRole('button', { name: 'Sign out', exact: true }))
       .toBeVisible({ timeout: 30_000 });
