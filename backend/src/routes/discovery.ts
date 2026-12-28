@@ -131,8 +131,9 @@ discoveryRouter.get("/challenges", asyncRoute(async (req, res) => {
   const items: FirebaseFirestore.QueryDocumentSnapshot[] = [];
   let scanCursor = cursor;
   let hasMore = false;
-  const scanSize = needle ? 96 : rawLimit + 1;
-  const maxScans = needle ? 6 : 1;
+  // Filter tombstones after retrieval because older records do not have deletedAtMs.
+  const scanSize = 96;
+  const maxScans = 6;
 
   for (let scan = 0; scan < maxScans && items.length < rawLimit; scan += 1) {
     let pageQuery = baseQuery.limit(scanSize);
@@ -140,9 +141,14 @@ discoveryRouter.get("/challenges", asyncRoute(async (req, res) => {
     const page = await pageQuery.get();
     for (let index = 0; index < page.docs.length; index += 1) {
       const document = page.docs[index]!;
+      const data = document.data();
+      scanCursor = {
+        createdAtMs: Number(data.createdAtMs ?? data.createdAt?.toMillis?.() ?? 0),
+        id: document.id,
+      };
+      if (data.deletedAtMs) continue;
       const quiz = toPublicQuiz(document);
       if (matchesSearch(quiz, needle)) items.push(document);
-      scanCursor = { createdAtMs: Number(quiz.createdAtMs), id: document.id };
       if (items.length === rawLimit) {
         hasMore = index < page.docs.length - 1 || page.docs.length === scanSize;
         break;
@@ -158,19 +164,20 @@ discoveryRouter.get("/challenges", asyncRoute(async (req, res) => {
 
   const selected = items.slice(0, rawLimit);
   const lastSelected = selected[selected.length - 1];
-  const nextCursor = hasMore && lastSelected
-    ? encodeCursor({ createdAtMs: Number(toPublicQuiz(lastSelected).createdAtMs), id: lastSelected.id })
-    : null;
+  const cursorPosition = items.length === rawLimit && lastSelected
+    ? { createdAtMs: Number(toPublicQuiz(lastSelected).createdAtMs), id: lastSelected.id }
+    : scanCursor;
+  const nextCursor = hasMore && cursorPosition ? encodeCursor(cursorPosition) : null;
 
   const featuredSnapshot = cursor ? null : await adminDb.collection("quizzes")
     .where("visibility", "==", "PUBLIC")
     .where("featuredOnHome", "==", true)
     .where("status", "in", [...PUBLIC_STATUSES])
     .orderBy("createdAtMs", "desc")
-    .limit(1)
+    .limit(100)
     .get();
-  const featuredDoc = !featuredSnapshot || featuredSnapshot.empty ? null : featuredSnapshot.docs[0]!;
-  const featured = featuredDoc && !featuredDoc.data().deletedAtMs ? toPublicQuiz(featuredDoc) : null;
+  const featuredDoc = featuredSnapshot?.docs.find((doc) => !doc.data().deletedAtMs) ?? null;
+  const featured = featuredDoc ? toPublicQuiz(featuredDoc) : null;
 
   return res.json({
     items: selected.map(toPublicQuiz),
