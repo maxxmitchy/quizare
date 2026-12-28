@@ -78,7 +78,7 @@ test("public discovery is anonymous, paginated and excludes private or unpublish
       updatedAtMs: now,
       ...(index === 27 ? { deletedAtMs: now + 1, deletedBy: "admin_fixture", deleteReason: "Deleted discovery fixture" } : {}),
       tags: ["discovery"],
-      ...(index === 27 ? { sponsors: [{
+      ...(index === 26 ? { sponsors: [{
         id: "sponsor_fixture_1", name: "Discovery Sponsor", websiteUrl: "https://sponsor.example",
         logoUrl: "https://cdn.example/sponsor.png", logoAssetId: "fixture-asset",
         logoStoragePath: "sponsors/fixture/sponsor.png", logoProvider: "R2",
