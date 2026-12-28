@@ -423,8 +423,8 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const loadPrivateChallenge = useCallback(async (quizId: string, inviteCode: string) => {
     const quiz = await fetchPrivateChallenge(quizId, inviteCode);
     setQuizzes((previous) => {
-      const merged = new Map((Array.isArray(previous) ? previous : []).map((item) => [item.id, item]));
-      merged.set(quiz.id, quiz);
+      const merged = new Map((Array.isArray(previous) ? previous : []).filter((item) => !deletedQuizIdsRef.current.has(item.id)).map((item) => [item.id, item]));
+      if (!deletedQuizIdsRef.current.has(quiz.id)) merged.set(quiz.id, quiz);
       return Array.from(merged.values());
     });
     return quiz;
