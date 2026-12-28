@@ -41,6 +41,14 @@ test('standalone Learn library shows a working breadcrumb back to Home', async (
 
 test('empty homepage shows interactive 3-question hero preview without duplicate empty placeholders', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  // Isolate the empty-state contract from shared emulator fixtures or live discovery data.
+  await page.route('**/v1/discovery/challenges**', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ items: [], featured: null, nextCursor: null }),
+    });
+  });
   await page.goto('/');
 
   const preview = page.getByTestId('hero-interactive-preview');
