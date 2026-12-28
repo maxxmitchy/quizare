@@ -1,16 +1,18 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { fetchAdminContentTrash, restoreAdminContent, type AdminTrashItem } from "../services/quizareApi";
+import { useQuizare } from "../services/QuizareContext";
 
 const label: Record<AdminTrashItem["kind"], string> = { challenges: "Challenge", questions: "Challenge question", courses: "Course", lessons: "Lesson", taxonomy: "Taxonomy node" };
 export const AdminContentTrashPanel: React.FC = () => {
+  const { restoreDeletedQuiz } = useQuizare();
   const [items, setItems] = useState<AdminTrashItem[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const refresh = useCallback(async () => { setBusy(true); setError(""); try { const result = await fetchAdminContentTrash(); setItems(result.items); } catch (e) { setError(e instanceof Error ? e.message : "Unable to load deleted content."); } finally { setBusy(false); } }, []);
   useEffect(() => { void refresh(); }, [refresh]);
-  const restore = async (item: AdminTrashItem) => { const reason = window.prompt("Why are you restoring this content? (minimum 8 characters)"); if (!reason || reason.trim().length < 8) return; setBusy(true); setError(""); setNotice(""); try { await restoreAdminContent(item, reason.trim()); setNotice("Content restored. Historical records were retained."); await refresh(); } catch (e) { setError(e instanceof Error ? e.message : "Unable to restore content."); } finally { setBusy(false); } };
+  const restore = async (item: AdminTrashItem) => { const reason = window.prompt("Why are you restoring this content? (minimum 8 characters)"); if (!reason || reason.trim().length < 8) return; setBusy(true); setError(""); setNotice(""); try { await restoreAdminContent(item, reason.trim()); if (item.kind === "challenges") await restoreDeletedQuiz(item.id); setNotice("Content restored. Historical records were retained."); await refresh(); } catch (e) { setError(e instanceof Error ? e.message : "Unable to restore content."); } finally { setBusy(false); } };
   return <section className="space-y-4 rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)] sm:p-5">
     <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-[10px] font-semibold tracking-[.16em] text-neutral-500">CONTENT RECOVERY</p><h2 className="mt-1 text-lg font-semibold text-neutral-950 dark:text-white">Recently deleted</h2><p className="mt-1 text-xs text-neutral-500">Soft-deleted content is hidden from active use. Historical attempts, answers and results are retained.</p></div><button type="button" onClick={() => void refresh()} disabled={busy} className="inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-xs font-semibold dark:border-neutral-700"><RefreshCw size={14}/> Refresh</button></div>
     {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-xs text-red-700 dark:bg-red-950/30 dark:text-red-300">{error}</p>}{notice && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-xs text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300">{notice}</p>}
