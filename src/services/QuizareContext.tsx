@@ -74,6 +74,8 @@ interface QuizareContextValue {
   users: UserProfile[];
   categories: Category[];
   quizzes: Quiz[];
+  hideDeletedQuiz: (quizId: string) => void;
+  restoreDeletedQuiz: (quizId: string) => Promise<void>;
   quizDiscoveryStatus: 'loading' | 'ready' | 'error';
   quizDiscoveryError: string | null;
   quizDiscoveryHasMore: boolean;
@@ -180,6 +182,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const eligibleMembersRequestsRef = useRef(new Map<string, Promise<void>>());
   const [categories] = useState<Category[]>(OFFICIAL_CATEGORIES);
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
+  const deletedQuizIdsRef = useRef<Set<string>>(new Set());
   const [quizDiscoveryStatus, setQuizDiscoveryStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [quizDiscoveryError, setQuizDiscoveryError] = useState<string | null>(null);
   const [quizDiscoveryHasMore, setQuizDiscoveryHasMore] = useState(false);
@@ -335,7 +338,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setQuizDiscoveryStatus('ready');
       setQuizDiscoveryError(null);
       setQuizzes((previous) => {
-        const safePrevious = Array.isArray(previous) ? previous : [];
+        const safePrevious = (Array.isArray(previous) ? previous : []).filter((quiz) => !deletedQuizIdsRef.current.has(quiz.id));
         // Retain private and actor-assigned workspace records while replacing
         // only the public catalogue page.
         const retained = safePrevious.filter((quiz) =>
@@ -345,7 +348,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         const merged = new Map(retained.map((quiz) => [quiz.id, quiz]));
         (Array.isArray(page.items) ? page.items : []).forEach((quiz) => merged.set(quiz.id, quiz));
         if (page.featured && typeof page.featured.id === 'string') merged.set(page.featured.id, page.featured);
-        return Array.from(merged.values());
+        return Array.from(merged.values()).filter((quiz) => !deletedQuizIdsRef.current.has(quiz.id));
       });
     }).catch((error: unknown) => {
       if (!active || requestVersion !== publicDiscoveryRequestVersionRef.current) return;
@@ -370,10 +373,10 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       publicDiscoveryHasMoreRef.current = Boolean(page.nextCursor);
       setQuizDiscoveryHasMore(Boolean(page.nextCursor));
       setQuizzes((previous) => {
-        const merged = new Map((Array.isArray(previous) ? previous : []).map((quiz) => [quiz.id, quiz]));
+        const merged = new Map((Array.isArray(previous) ? previous : []).filter((quiz) => !deletedQuizIdsRef.current.has(quiz.id)).map((quiz) => [quiz.id, quiz]));
         (Array.isArray(page.items) ? page.items : []).forEach((quiz) => merged.set(quiz.id, quiz));
         if (page.featured && typeof page.featured.id === 'string') merged.set(page.featured.id, page.featured);
-        return Array.from(merged.values());
+        return Array.from(merged.values()).filter((quiz) => !deletedQuizIdsRef.current.has(quiz.id));
       });
       setQuizDiscoveryStatus('ready');
       setQuizDiscoveryError(null);
@@ -400,7 +403,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setQuizzes((previous) => {
         const merged = new Map((Array.isArray(previous) ? previous : []).map((quiz) => [quiz.id, quiz]));
         (Array.isArray(page.items) ? page.items : []).forEach((quiz) => merged.set(quiz.id, quiz));
-        return Array.from(merged.values());
+        return Array.from(merged.values()).filter((quiz) => !deletedQuizIdsRef.current.has(quiz.id));
       });
     } finally {
       publicDiscoveryLoadingRef.current = false;
@@ -410,8 +413,8 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const loadPublicChallenge = useCallback(async (quizId: string) => {
     const quiz = await fetchPublicChallenge(quizId);
     setQuizzes((previous) => {
-      const merged = new Map((Array.isArray(previous) ? previous : []).map((item) => [item.id, item]));
-      merged.set(quiz.id, quiz);
+      const merged = new Map((Array.isArray(previous) ? previous : []).filter((item) => !deletedQuizIdsRef.current.has(item.id)).map((item) => [item.id, item]));
+      if (!deletedQuizIdsRef.current.has(quiz.id)) merged.set(quiz.id, quiz);
       return Array.from(merged.values());
     });
     return quiz;
@@ -452,7 +455,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         const answerKeysByQuiz = workspace?.answerKeysByQuiz && typeof workspace.answerKeysByQuiz === 'object' && !Array.isArray(workspace.answerKeysByQuiz) ? workspace.answerKeysByQuiz : {};
         const inviteCodesByQuiz = workspace?.inviteCodesByQuiz && typeof workspace.inviteCodesByQuiz === 'object' && !Array.isArray(workspace.inviteCodesByQuiz) ? workspace.inviteCodesByQuiz : {};
         setQuizzes((previous) => {
-          const existing = Array.isArray(previous) ? previous : [];
+          const existing = (Array.isArray(previous) ? previous : []).filter((quiz) => !deletedQuizIdsRef.current.has(quiz.id));
           const actorUid = firebaseUser.uid;
           const retainedAssignments = existing.filter((quiz) =>
             // Preserve the public discovery feed while authenticated workspace
@@ -464,11 +467,11 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
             [quiz.creatorId, quiz.reviewerId, quiz.moderatorId].includes(actorUid)
           );
           const merged = new Map(retainedAssignments.map((quiz) => [quiz.id, quiz]));
-          workspaceQuizzes.forEach((quiz) => merged.set(quiz.id, {
+          workspaceQuizzes.filter((quiz) => !deletedQuizIdsRef.current.has(quiz.id)).forEach((quiz) => merged.set(quiz.id, {
             ...quiz,
             ...(inviteCodesByQuiz[quiz.id] ? { inviteCode: inviteCodesByQuiz[quiz.id] } : {}),
           }));
-          return Array.from(merged.values());
+          return Array.from(merged.values()).filter((quiz) => !deletedQuizIdsRef.current.has(quiz.id));
         });
         setQuestionsByQuiz((previous) => ({ ...(previous && typeof previous === 'object' ? previous : {}), ...questionsByQuiz }));
         setAnswerKeysByQuiz((previous) => ({ ...(previous && typeof previous === 'object' ? previous : {}), ...answerKeysByQuiz }));
@@ -810,7 +813,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const answerKeysByQuiz = workspace?.answerKeysByQuiz && typeof workspace.answerKeysByQuiz === 'object' && !Array.isArray(workspace.answerKeysByQuiz) ? workspace.answerKeysByQuiz : {};
     const inviteCodesByQuiz = workspace?.inviteCodesByQuiz && typeof workspace.inviteCodesByQuiz === 'object' && !Array.isArray(workspace.inviteCodesByQuiz) ? workspace.inviteCodesByQuiz : {};
     setQuizzes((previous) => {
-      const existing = Array.isArray(previous) ? previous : [];
+      const existing = (Array.isArray(previous) ? previous : []).filter((quiz) => !deletedQuizIdsRef.current.has(quiz.id));
       // Preserve already-known records assigned to this actor as creator,
       // reviewer or moderator while adding the authoritative /mine response.
       // The API may return role assignments for more than one workspace type,
@@ -821,15 +824,27 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         (actorUid !== undefined && [quiz.creatorId, quiz.reviewerId, quiz.moderatorId].includes(actorUid))
       );
       const merged = new Map(retainedAssignments.map((quiz) => [quiz.id, quiz]));
-      workspaceQuizzes.forEach((quiz) => merged.set(quiz.id, {
+      workspaceQuizzes.filter((quiz) => !deletedQuizIdsRef.current.has(quiz.id)).forEach((quiz) => merged.set(quiz.id, {
         ...quiz,
         ...(inviteCodesByQuiz[quiz.id] ? { inviteCode: inviteCodesByQuiz[quiz.id] } : {}),
       }));
-      return Array.from(merged.values());
+      return Array.from(merged.values()).filter((quiz) => !deletedQuizIdsRef.current.has(quiz.id));
     });
     setQuestionsByQuiz((previous) => ({ ...(previous && typeof previous === 'object' ? previous : {}), ...questionsByQuiz }));
     setAnswerKeysByQuiz((previous) => ({ ...(previous && typeof previous === 'object' ? previous : {}), ...answerKeysByQuiz }));
   }, [firebaseUser]);
+
+  const hideDeletedQuiz = useCallback((quizId: string) => {
+    if (!quizId) return;
+    deletedQuizIdsRef.current.add(quizId);
+    setQuizzes((previous) => (Array.isArray(previous) ? previous : []).filter((quiz) => quiz.id !== quizId));
+  }, []);
+
+  const restoreDeletedQuiz = useCallback(async (quizId: string) => {
+    if (!quizId) return;
+    deletedQuizIdsRef.current.delete(quizId);
+    await Promise.all([searchPublicQuizzes(), refreshMyQuizWorkspace()]);
+  }, [searchPublicQuizzes, refreshMyQuizWorkspace]);
 
   const registerForQuiz = async (quizId: string, inviteCode?: string) => {
     const quiz = quizzes.find((item) => item.id === quizId);
@@ -927,6 +942,8 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         users,
         categories,
         quizzes,
+        hideDeletedQuiz,
+        restoreDeletedQuiz,
         quizDiscoveryStatus,
         quizDiscoveryError,
         quizDiscoveryHasMore,
