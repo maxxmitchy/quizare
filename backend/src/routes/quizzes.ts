@@ -1264,7 +1264,7 @@ quizzesRouter.get("/:quizId", asyncRoute(async (req, res) => {
   const snapshot = await adminDb.collection("quizzes").doc(String(req.params.quizId ?? "")).get();
   if (!snapshot.exists) return fail(res, 404, "QUIZ_NOT_FOUND", "Quiz not found.");
   const quiz = quizFromDoc(snapshot.data()!);
-  if (quiz.deletedAtMs && !user.isAdmin) return fail(res, 404, "QUIZ_NOT_FOUND", "Quiz not found.");
+  if (quiz.deletedAtMs) return fail(res, 404, "QUIZ_NOT_FOUND", "Quiz not found.");
   if (quiz.visibility === "PRIVATE" && ![quiz.creatorId, quiz.reviewerId, quiz.moderatorId].includes(user.uid) && !user.isAdmin && !user.isModerator) {
     const inviteCode = typeof req.query.inviteCode === "string" ? req.query.inviteCode.trim().toUpperCase() : "";
     const invitation = inviteCode
