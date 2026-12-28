@@ -73,9 +73,10 @@ test("public discovery is anonymous, paginated and excludes private or unpublish
       creatorId: "creator",
       reviewerId: "reviewer",
       reviewerApproved: true,
-      featuredOnHome: index === 27,
+      featuredOnHome: index >= 26,
       createdAtMs: now - index * 1000,
       updatedAtMs: now,
+      ...(index === 27 ? { deletedAtMs: now + 1, deletedBy: "admin_fixture", deleteReason: "Deleted discovery fixture" } : {}),
       tags: ["discovery"],
       ...(index === 27 ? { sponsors: [{
         id: "sponsor_fixture_1", name: "Discovery Sponsor", websiteUrl: "https://sponsor.example",
@@ -104,18 +105,22 @@ test("public discovery is anonymous, paginated and excludes private or unpublish
   assert.equal(first.body.items.some((item: { visibility: string }) => item.visibility !== "PUBLIC"), false);
   assert.equal(first.body.items.some((item: { status: string }) => item.status === "DRAFT"), false);
 
-  const search = await request(app).get(`/v1/discovery/challenges?q=public%20challenge%2027&categoryId=${categoryId}&difficulty=INTERMEDIATE&status=REGISTRATION_OPEN`);
+  const search = await request(app).get(`/v1/discovery/challenges?q=public%20challenge%2026&categoryId=${categoryId}&difficulty=INTERMEDIATE&status=REGISTRATION_OPEN`);
   assert.equal(search.status, 200);
-  assert.deepEqual(search.body.items.map((item: { id: string }) => item.id), [`discovery_public_${suffix}_27`]);
+  assert.deepEqual(search.body.items.map((item: { id: string }) => item.id), [`discovery_public_${suffix}_26`]);
 
   const completed = await request(app).get(`/v1/discovery/challenges?categoryId=${categoryId}&status=RESULTS_FINALIZED`);
   assert.equal(completed.status, 200);
   assert.ok(completed.body.items.some((item: { status: string }) => item.status === "COMPLETED"));
 
-  const directPublic = await request(app).get(`/v1/discovery/challenges/discovery_public_${suffix}_27`);
+  const directPublic = await request(app).get(`/v1/discovery/challenges/discovery_public_${suffix}_26`);
+  const directDeleted = await request(app).get(`/v1/discovery/challenges/discovery_public_${suffix}_27`);
   const directPrivate = await request(app).get(`/v1/discovery/challenges/${privateId}`);
   assert.equal(directPublic.status, 200);
-  assert.equal(directPublic.body.quiz.id, `discovery_public_${suffix}_27`);
+  assert.equal(directPublic.body.quiz.id, `discovery_public_${suffix}_26`);
+  assert.equal(directDeleted.status, 404);
+  assert.equal(search.body.items.some((item: { id: string }) => item.id === `discovery_public_${suffix}_27`), false);
+  assert.equal(first.body.featured.id, `discovery_public_${suffix}_26`);
   assert.deepEqual(directPublic.body.quiz.sponsors, [{
     id: "sponsor_fixture_1", name: "Discovery Sponsor", websiteUrl: "https://sponsor.example",
     logoUrl: "https://cdn.example/sponsor.png", logoAssetId: "fixture-asset",
@@ -126,7 +131,7 @@ test("public discovery is anonymous, paginated and excludes private or unpublish
 
   const second = await request(app).get(`/v1/discovery/challenges?categoryId=${categoryId}&cursor=${encodeURIComponent(first.body.nextCursor)}`);
   assert.equal(second.status, 200);
-  assert.equal(second.body.items.length, 4);
+  assert.equal(second.body.items.length, 3);
   const firstIds = new Set(first.body.items.map((item: { id: string }) => item.id));
   assert.equal(second.body.items.some((item: { id: string }) => firstIds.has(item.id)), false);
   assert.equal(second.body.nextCursor, null);
