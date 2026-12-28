@@ -427,6 +427,19 @@ learnContentRouter.post("/:kind/:id/archive", async (req, res, next) => {
       const old = snap.data()!;
       if (old.version !== expectedVersion) throw Object.assign(new Error("This content changed. Refresh it before archiving."), { status: 409, code: "LEARN_CONTENT_VERSION_CONFLICT" });
       if (old.status === "ARCHIVED") throw Object.assign(new Error("This content is already archived."), { status: 409, code: "LEARN_CONTENT_ALREADY_ARCHIVED" });
+      if (kind === "lessons") {
+        const publishedCourses = await tx.get(adminDb.collection("learn_courses").where("status", "==", "PUBLISHED"));
+        const linkedToPublishedCourse = publishedCourses.docs.some((course) =>
+          (course.data().modules ?? []).some((module: { lessonIds?: string[] }) =>
+            Array.isArray(module.lessonIds) && module.lessonIds.includes(id)),
+        );
+        if (linkedToPublishedCourse) {
+          throw Object.assign(new Error("A lesson linked to a published course cannot be archived. Archive or update the course first."), {
+            status: 409,
+            code: "LEARN_LESSON_IN_PUBLISHED_COURSE",
+          });
+        }
+      }
       const next = { ...old, title: String(old.title ?? ""), status: "ARCHIVED", version: Number(old.version) + 1, updatedAtMs: Date.now(), updatedBy: req.firebaseUser!.uid };
       tx.set(ref, next);
       tx.create(ref.collection("versions").doc(String(next.version)), { ...next, savedAt: FieldValue.serverTimestamp() });
