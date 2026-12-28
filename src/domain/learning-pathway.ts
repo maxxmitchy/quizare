@@ -6,6 +6,7 @@ import type {
   LearningLesson,
   LearningProgressStatus,
 } from "../services/learningApi";
+import type { Quiz, QuizStatus } from "../types/domain";
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -340,3 +341,200 @@ export function normalizeLearningCourseResponse(
     modules,
   };
 }
+
+export type CourseCardStatusTone = "linked" | "completed" | "in_progress" | "prerequisite" | "neutral";
+
+export interface LinkedChallengeSummary {
+  id: string;
+  title: string;
+  status: QuizStatus;
+  registered: boolean;
+}
+
+export interface CourseCardStatus {
+  label: string;
+  tone: CourseCardStatusTone;
+  linkedChallenges: LinkedChallengeSummary[];
+}
+
+const ACTIVE_LINKABLE_QUIZ_STATUSES: ReadonlySet<QuizStatus> = new Set<QuizStatus>([
+  "PUBLISHED",
+  "REGISTRATION_OPEN",
+  "REGISTRATION_CLOSED",
+  "LIVE",
+  "COMPLETED",
+  "RESULTS_FINALIZED",
+]);
+
+const QUIZ_STATUS_PRIORITY: Partial<Record<QuizStatus, number>> = {
+  LIVE: 0,
+  REGISTRATION_OPEN: 1,
+  PUBLISHED: 2,
+  REGISTRATION_CLOSED: 3,
+  COMPLETED: 4,
+  RESULTS_FINALIZED: 5,
+};
+
+function isActiveChallenge(quiz: Quiz | null | undefined): quiz is Quiz {
+  if (!quiz || typeof quiz.id !== "string" || !quiz.id) return false;
+  if (!ACTIVE_LINKABLE_QUIZ_STATUSES.has(quiz.status)) return false;
+  return true;
+}
+
+function sortLinkedChallenges(items: LinkedChallengeSummary[]): LinkedChallengeSummary[] {
+  return items.sort((a, b) => {
+    if (a.registered !== b.registered) return a.registered ? -1 : 1;
+    const priorityDiff = (QUIZ_STATUS_PRIORITY[a.status] ?? 99) - (QUIZ_STATUS_PRIORITY[b.status] ?? 99);
+    if (priorityDiff !== 0) return priorityDiff;
+    return a.title.localeCompare(b.title);
+  });
+}
+
+function formatLinkedChallengesLabel(linkedChallenges: readonly LinkedChallengeSummary[]): string {
+  const registeredCount = linkedChallenges.filter((item) => item.registered).length;
+  if (registeredCount === 1) return "Linked to your challenge";
+  if (registeredCount > 1) return `Linked to ${registeredCount} of your challenges`;
+  if (linkedChallenges.length === 1) return "Linked to challenge";
+  return `Linked to ${linkedChallenges.length} challenges`;
+}
+
+export function resolveLinkedChallengesForCourse(
+  course: LearningCourseSummary,
+  quizzes: readonly Quiz[] | undefined | null,
+  registeredQuizIds: ReadonlySet<string> = new Set(),
+): LinkedChallengeSummary[] {
+  if (!Array.isArray(quizzes) || quizzes.length === 0) return [];
+  const courseTopicSet = new Set(Array.isArray(course.topicIds) ? course.topicIds : []);
+  const courseLessonIds = (course.modules ?? []).flatMap((module) => module.lessonIds ?? []);
+  const matched: LinkedChallengeSummary[] = [];
+  const seen = new Set<string>();
+
+  for (const quiz of quizzes) {
+    if (!isActiveChallenge(quiz) || seen.has(quiz.id)) continue;
+    const quizCourseIds = Array.isArray(quiz.learningCourseIds) ? quiz.learningCourseIds : [];
+    const quizTopicIds = Array.isArray(quiz.learningTopicIds) ? quiz.learningTopicIds : [];
+    const quizLessonIds = Array.isArray(quiz.learningLessonIds) ? quiz.learningLessonIds : [];
+    const matchesDirectCourse = quizCourseIds.includes(course.id);
+    const matchesTopic = courseTopicSet.size > 0 && quizTopicIds.some((id) => courseTopicSet.has(id));
+    const matchesAllLessons =
+      courseLessonIds.length > 0 &&
+      quizLessonIds.length >= courseLessonIds.length &&
+      courseLessonIds.every((id) => quizLessonIds.includes(id));
+
+    if (matchesDirectCourse || matchesTopic || matchesAllLessons) {
+      seen.add(quiz.id);
+      matched.push({
+        id: quiz.id,
+        title: quiz.title,
+        status: quiz.status,
+        registered: registeredQuizIds.has(quiz.id),
+      });
+    }
+  }
+
+  return sortLinkedChallenges(matched);
+}
+
+export function resolveLinkedChallengesForLesson(
+  lessonId: string,
+  quizzes: readonly Quiz[] | undefined | null,
+  registeredQuizIds: ReadonlySet<string> = new Set(),
+): LinkedChallengeSummary[] {
+  if (!lessonId || !Array.isArray(quizzes) || quizzes.length === 0) return [];
+  const matched: LinkedChallengeSummary[] = [];
+  const seen = new Set<string>();
+
+  for (const quiz of quizzes) {
+    if (!isActiveChallenge(quiz) || seen.has(quiz.id)) continue;
+    const quizLessonIds = Array.isArray(quiz.learningLessonIds) ? quiz.learningLessonIds : [];
+    if (quizLessonIds.includes(lessonId)) {
+      seen.add(quiz.id);
+      matched.push({
+        id: quiz.id,
+        title: quiz.title,
+        status: quiz.status,
+        registered: registeredQuizIds.has(quiz.id),
+      });
+    }
+  }
+
+  return sortLinkedChallenges(matched);
+}
+
+export function resolveCourseCardStatus(params: {
+  course: LearningCourseSummary;
+  isChallengeScoped: boolean;
+  isDirectlyLinkedInScope: boolean;
+  quizzes?: readonly Quiz[] | null;
+  registeredQuizIds?: ReadonlySet<string>;
+  allCoursesById?: ReadonlyMap<string, LearningCourseSummary>;
+}): CourseCardStatus {
+  const {
+    course,
+    isChallengeScoped,
+    isDirectlyLinkedInScope,
+    quizzes,
+    registeredQuizIds = new Set(),
+    allCoursesById,
+  } = params;
+
+  if (isChallengeScoped) {
+    return isDirectlyLinkedInScope
+      ? { label: "Linked to this challenge", tone: "linked", linkedChallenges: [] }
+      : { label: "Required prerequisite", tone: "prerequisite", linkedChallenges: [] };
+  }
+
+  const linkedChallenges = resolveLinkedChallengesForCourse(course, quizzes, registeredQuizIds);
+  if (linkedChallenges.length > 0) {
+    return {
+      label: formatLinkedChallengesLabel(linkedChallenges),
+      tone: "linked",
+      linkedChallenges,
+    };
+  }
+
+  if (
+    course.progress.totalLessons > 0 &&
+    (course.progress.completedLessons >= course.progress.totalLessons || course.progress.percentComplete === 100)
+  ) {
+    return { label: "Completed", tone: "completed", linkedChallenges: [] };
+  }
+
+  if (course.progress.inProgressLessons > 0 || course.progress.completedLessons > 0) {
+    return { label: "In progress", tone: "in_progress", linkedChallenges: [] };
+  }
+
+  const prerequisiteIds = Array.isArray(course.prerequisiteCourseIds) ? course.prerequisiteCourseIds : [];
+  const hasUnmetPrerequisite = prerequisiteIds.some((prereqId) => {
+    const prereq = allCoursesById?.get(prereqId);
+    if (!prereq) return true;
+    return prereq.progress.totalLessons > 0 && prereq.progress.completedLessons < prereq.progress.totalLessons;
+  });
+  if (hasUnmetPrerequisite) {
+    return { label: "Has prerequisites", tone: "prerequisite", linkedChallenges: [] };
+  }
+
+  return { label: "Self-paced", tone: "neutral", linkedChallenges: [] };
+}
+
+export function resolveStandaloneLessonStatus(params: {
+  lessonId: string;
+  isChallengeScoped: boolean;
+  quizzes?: readonly Quiz[] | null;
+  registeredQuizIds?: ReadonlySet<string>;
+}): CourseCardStatus {
+  const { lessonId, isChallengeScoped, quizzes, registeredQuizIds = new Set() } = params;
+  if (isChallengeScoped) {
+    return { label: "Standalone lesson", tone: "neutral", linkedChallenges: [] };
+  }
+  const linkedChallenges = resolveLinkedChallengesForLesson(lessonId, quizzes, registeredQuizIds);
+  if (linkedChallenges.length > 0) {
+    return {
+      label: formatLinkedChallengesLabel(linkedChallenges),
+      tone: "linked",
+      linkedChallenges,
+    };
+  }
+  return { label: "Standalone lesson", tone: "neutral", linkedChallenges: [] };
+}
+

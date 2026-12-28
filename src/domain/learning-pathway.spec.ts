@@ -3,9 +3,12 @@ import {
   normalizeLearningCatalog,
   normalizeLearningCourseResponse,
   normalizeLearningLesson,
+  resolveCourseCardStatus,
+  resolveStandaloneLessonStatus,
   resolveVisibleCourseIds,
 } from "./learning-pathway";
 import type { LearningCourseSummary } from "../services/learningApi";
+import type { Quiz } from "../types/domain";
 
 const makeCourse = (id: string, prerequisiteCourseIds: string[] = []): LearningCourseSummary => ({
   id,
@@ -252,3 +255,123 @@ describe("normalizeLearningCatalog and normalizeLearningCourseResponse", () => {
     expect(normalizeLearningLesson(null)).toBeNull();
   });
 });
+
+const makeQuizFixture = (overrides: Partial<Quiz> = {}): Quiz => ({
+  id: "quiz-1",
+  title: "Clinical Reasoning Cup",
+  description: "Timed professional challenge",
+  categoryId: "cat-1",
+  categoryName: "Clinical",
+  difficulty: "INTERMEDIATE",
+  visibility: "PUBLIC",
+  status: "REGISTRATION_OPEN",
+  creatorId: "creator-1",
+  creatorName: "Creator",
+  reviewerId: "reviewer-1",
+  reviewerName: "Reviewer",
+  startTimeMs: Date.now() + 86_400_000,
+  registrationDeadlineMs: Date.now() + 43_200_000,
+  questionTimerSeconds: 20,
+  entryFeeMinor: 0,
+  currency: "NGN",
+  questionCount: 10,
+  registeredCount: 5,
+  prizeSplit: { firstPercent: 60, secondPercent: 30, thirdPercent: 10 },
+  scoringConfig: { pointsPerCorrect: 10, negativeMarking: 0, tieBreakerRule: "FASTEST_TOTAL_TIME" },
+  tags: [],
+  learningCourseIds: [],
+  learningLessonIds: [],
+  learningTopicIds: [],
+  reviewerApproved: true,
+  questionFlags: [],
+  createdAtMs: Date.now(),
+  updatedAtMs: Date.now(),
+  ...overrides,
+});
+
+describe("resolveCourseCardStatus and resolveStandaloneLessonStatus", () => {
+  it("preserves challenge-scoped labels inside a specific challenge preparation page", () => {
+    const course = makeCourse("course-a");
+    expect(resolveCourseCardStatus({
+      course,
+      isChallengeScoped: true,
+      isDirectlyLinkedInScope: true,
+    })).toEqual({ label: "Linked to this challenge", tone: "linked", linkedChallenges: [] });
+
+    expect(resolveCourseCardStatus({
+      course,
+      isChallengeScoped: true,
+      isDirectlyLinkedInScope: false,
+    })).toEqual({ label: "Required prerequisite", tone: "prerequisite", linkedChallenges: [] });
+  });
+
+  it("shows challenge-linked status on standalone /learn only when an active challenge actually links the course", () => {
+    const course = makeCourse("course-linked");
+    const activeQuiz = makeQuizFixture({ id: "q-live", title: "Live Systems Cup", status: "LIVE", learningCourseIds: ["course-linked"] });
+    const cancelledQuiz = makeQuizFixture({ id: "q-cancelled", title: "Old Cup", status: "CANCELLED", learningCourseIds: ["course-linked"] });
+    const draftQuiz = makeQuizFixture({ id: "q-draft", title: "Draft Cup", status: "DRAFT", learningCourseIds: ["course-linked"] });
+
+    // Ignored when only cancelled/draft challenges exist (or no challenges at all)
+    expect(resolveCourseCardStatus({
+      course,
+      isChallengeScoped: false,
+      isDirectlyLinkedInScope: true,
+      quizzes: [cancelledQuiz, draftQuiz],
+    }).label).toBe("Self-paced");
+
+    // Public active challenge -> Linked to challenge + challenge summary
+    const linked = resolveCourseCardStatus({
+      course,
+      isChallengeScoped: false,
+      isDirectlyLinkedInScope: true,
+      quizzes: [activeQuiz, cancelledQuiz],
+    });
+    expect(linked.label).toBe("Linked to challenge");
+    expect(linked.tone).toBe("linked");
+    expect(linked.linkedChallenges).toHaveLength(1);
+    expect(linked.linkedChallenges[0]?.id).toBe("q-live");
+
+    // Registered active challenge -> Linked to your challenge
+    const registered = resolveCourseCardStatus({
+      course,
+      isChallengeScoped: false,
+      isDirectlyLinkedInScope: true,
+      quizzes: [activeQuiz],
+      registeredQuizIds: new Set(["q-live"]),
+    });
+    expect(registered.label).toBe("Linked to your challenge");
+  });
+
+  it("derives proper course status labels (Completed, In progress, Has prerequisites, Self-paced) when no challenge links the course", () => {
+    const completedCourse: LearningCourseSummary = {
+      ...makeCourse("c-done"),
+      progress: { totalLessons: 2, completedLessons: 2, inProgressLessons: 0, percentComplete: 100, nextLessonId: null },
+    };
+    const inProgressCourse: LearningCourseSummary = {
+      ...makeCourse("c-active"),
+      progress: { totalLessons: 2, completedLessons: 0, inProgressLessons: 1, percentComplete: 0, nextLessonId: "l1" },
+    };
+    const gatedCourse = makeCourse("c-gated", ["c-active"]);
+    const selfPacedCourse = makeCourse("c-open");
+    const coursesById = new Map([completedCourse, inProgressCourse, gatedCourse, selfPacedCourse].map((c) => [c.id, c]));
+
+    expect(resolveCourseCardStatus({ course: completedCourse, isChallengeScoped: false, isDirectlyLinkedInScope: true, quizzes: [], allCoursesById: coursesById })).toMatchObject({ label: "Completed", tone: "completed" });
+    expect(resolveCourseCardStatus({ course: inProgressCourse, isChallengeScoped: false, isDirectlyLinkedInScope: true, quizzes: [], allCoursesById: coursesById })).toMatchObject({ label: "In progress", tone: "in_progress" });
+    expect(resolveCourseCardStatus({ course: gatedCourse, isChallengeScoped: false, isDirectlyLinkedInScope: true, quizzes: [], allCoursesById: coursesById })).toMatchObject({ label: "Has prerequisites", tone: "prerequisite" });
+    expect(resolveCourseCardStatus({ course: selfPacedCourse, isChallengeScoped: false, isDirectlyLinkedInScope: true, quizzes: [], allCoursesById: coursesById })).toMatchObject({ label: "Self-paced", tone: "neutral" });
+  });
+
+  it("resolves standalone lesson link status accurately based on active challenges", () => {
+    const activeQuiz = makeQuizFixture({ id: "q-lesson", title: "Ethics Sprint", learningLessonIds: ["lesson-1"] });
+    expect(resolveStandaloneLessonStatus({ lessonId: "lesson-1", isChallengeScoped: false, quizzes: [] })).toMatchObject({
+      label: "Standalone lesson",
+      tone: "neutral",
+      linkedChallenges: [],
+    });
+    expect(resolveStandaloneLessonStatus({ lessonId: "lesson-1", isChallengeScoped: false, quizzes: [activeQuiz] })).toMatchObject({
+      label: "Linked to challenge",
+      tone: "linked",
+    });
+  });
+});
+
