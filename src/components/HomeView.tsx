@@ -405,11 +405,37 @@ export const HomeView: React.FC = () => {
           className="pointer-events-none absolute -right-20 top-1/2 -z-10 h-[32rem] w-[32rem] -translate-y-1/2 rounded-full border border-white/[0.06]"
         />
         <div className="relative mx-auto grid min-h-[380px] max-w-[1240px] items-center gap-8 px-4 py-10 sm:px-6 sm:py-12 lg:min-h-[500px] lg:grid-cols-[1.15fr_0.85fr] lg:gap-12 lg:px-10 lg:py-16">
-          <div className="max-w-2xl">
+          <svg
+            aria-hidden="true"
+            data-testid="hero-preview-guide-arrow"
+            className="pointer-events-none absolute inset-0 z-[5] h-full w-full overflow-visible lg:hidden"
+            viewBox="0 0 1000 1000"
+            preserveAspectRatio="none"
+          >
+            <path
+              d="M 850 365 C 925 335 985 405 975 495 C 965 585 905 675 850 735 C 828 758 812 779 800 808"
+              fill="none"
+              stroke="rgba(221, 229, 222, 0.82)"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+            />
+            <path
+              d="M 800 808 Q 798 785 812 765 M 800 808 Q 820 794 842 792"
+              fill="none"
+              stroke="rgba(221, 229, 222, 0.82)"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+          <div className="relative z-10 max-w-2xl">
             <p className="text-xs font-semibold tracking-wide text-[var(--quizare-accent-ink)]">
               Timed professional challenges <span aria-hidden="true" className="px-1 text-white/35">·</span> Verified rankings
             </p>
-            <h1 className="mt-3 max-w-2xl font-display text-[clamp(2rem,4vw,3.15rem)] font-bold leading-[1.07] tracking-[-0.035em] text-balance text-white">
+            <h1 id="quizare-hero-heading" className="relative z-10 mt-3 max-w-2xl font-display text-[clamp(2rem,4vw,3.15rem)] font-bold leading-[1.07] tracking-[-0.035em] text-balance text-white">
               Where professionals come together <span className="text-[var(--quizare-accent-ink)]">through knowledge.</span>
             </h1>
             <p className="mt-4 max-w-xl text-sm leading-6 text-white/80 sm:text-base sm:leading-7">
@@ -447,7 +473,7 @@ export const HomeView: React.FC = () => {
               </div>
             )}
           </div>
-          <div className="relative mx-auto w-full max-w-[460px] lg:ml-auto">
+          <div id="quizare-live-preview" className="relative z-10 mx-auto w-full max-w-[460px] lg:ml-auto">
             {featured ? (
               <FeaturedQuizCard
                 quiz={featured}
