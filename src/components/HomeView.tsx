@@ -12,7 +12,7 @@ import {
   isRewardFundingPending,
 } from '../domain/challenge-presentation';
 import { canAccessProtectedView } from '../domain/view-access';
-import { HeroChallengePreviewCard } from './HeroChallengePreviewCard';
+import { HeroChallengePreviewCard, type HeroPreviewGuideStage } from './HeroChallengePreviewCard';
 
 const ChallengeArt: React.FC<{ quiz?: Quiz }> = ({ quiz }) => {
   if (quiz?.coverImage) {
@@ -285,9 +285,302 @@ const ParticipationStory: React.FC = () => (
   </section>
 );
 
+interface GuideArrowStageSpec {
+  label: string;
+  ariaLabel: string;
+  arrowBeforeLabel?: boolean;
+  desktop: {
+    leftFlex: number;
+    rightFlex: number;
+    offsetX: number;
+    offsetY: number;
+    viewBox: string;
+    svgClass: string;
+    pathD: string;
+    headD: string;
+  };
+  stacked: {
+    leftFlex: number;
+    rightFlex: number;
+    offsetY: number;
+    viewBox: string;
+    svgClass: string;
+    pathD: string;
+    headD: string;
+  };
+}
+
+const HERO_PREVIEW_GUIDE_STAGES: Record<HeroPreviewGuideStage, GuideArrowStageSpec> = {
+  idle: {
+    label: 'Pick an answer to start',
+    ariaLabel: 'Pick an answer to start — focus the first answer choice',
+    desktop: {
+      leftFlex: 1,
+      rightFlex: 0,
+      offsetX: 0,
+      offsetY: -4,
+      viewBox: '0 0 132 40',
+      svgClass: 'h-9 w-[124px] group-hover:translate-x-1 group-focus-visible:translate-x-1 motion-reduce:group-hover:translate-x-0',
+      pathD: 'M 4 24 C 42 34, 86 24, 122 14',
+      headD: 'M 113 10.5 L 123.5 13.5 L 116.5 22.5',
+    },
+    stacked: {
+      leftFlex: 0.35,
+      rightFlex: 0.65,
+      offsetY: 0,
+      viewBox: '0 0 56 32',
+      svgClass: 'h-7 w-12 translate-y-1 group-hover:translate-y-1.5 group-focus-visible:translate-y-1.5 motion-reduce:group-hover:translate-y-1',
+      pathD: 'M 4 7 C 27 5, 42 12, 44 26.5',
+      headD: 'M 38.5 21 L 44.2 27.5 L 49.5 20.5',
+    },
+  },
+  feedback: {
+    label: 'See why & move on',
+    ariaLabel: 'See why & move on — focus the next question button',
+    desktop: {
+      leftFlex: 1,
+      rightFlex: 0,
+      offsetX: 6,
+      offsetY: 26,
+      viewBox: '0 0 132 40',
+      svgClass: 'h-9 w-[124px] group-hover:translate-x-1 group-hover:translate-y-0.5 group-focus-visible:translate-x-1 motion-reduce:group-hover:translate-x-0 motion-reduce:group-hover:translate-y-0',
+      pathD: 'M 4 8 C 46 6, 86 18, 122 32',
+      headD: 'M 113.5 24 L 123 32.5 L 111.5 34.5',
+    },
+    stacked: {
+      leftFlex: 0.72,
+      rightFlex: 0.28,
+      offsetY: 2,
+      viewBox: '0 0 56 32',
+      svgClass: 'h-7 w-12 translate-y-1 group-hover:translate-y-1.5 group-focus-visible:translate-y-1.5 motion-reduce:group-hover:translate-y-1',
+      pathD: 'M 6 5 C 24 8, 36 15, 38 28',
+      headD: 'M 32.5 22 L 38.2 28.5 L 43.8 21.8',
+    },
+  },
+  timed: {
+    label: 'Beat the clock',
+    ariaLabel: 'Beat the clock — focus the first answer choice',
+    desktop: {
+      leftFlex: 1,
+      rightFlex: 0,
+      offsetX: 2,
+      offsetY: -22,
+      viewBox: '0 0 132 40',
+      svgClass: 'h-9 w-[124px] group-hover:translate-x-1 group-hover:-translate-y-0.5 group-focus-visible:translate-x-1 motion-reduce:group-hover:translate-x-0 motion-reduce:group-hover:translate-y-0',
+      pathD: 'M 4 34 C 48 32, 88 18, 122 4',
+      headD: 'M 112 3 L 123.5 3.5 L 116.5 13',
+    },
+    stacked: {
+      leftFlex: 1,
+      rightFlex: 0,
+      offsetY: 0,
+      viewBox: '0 0 48 32',
+      svgClass: 'h-7 w-10 translate-y-1 group-hover:translate-y-1.5 group-focus-visible:translate-y-1.5 motion-reduce:group-hover:translate-y-1',
+      pathD: 'M 4 8 C 22 6, 34 12, 36 27',
+      headD: 'M 30.5 21.5 L 36.2 28 L 41.5 21',
+    },
+  },
+  complete: {
+    label: 'Ready for the real thing?',
+    ariaLabel: 'Ready for the real thing? — focus Explore challenges',
+    arrowBeforeLabel: true,
+    desktop: {
+      leftFlex: 0.08,
+      rightFlex: 0.92,
+      offsetX: 0,
+      offsetY: -12,
+      viewBox: '0 0 92 40',
+      svgClass: 'h-9 w-[88px] group-hover:-translate-y-1 group-focus-visible:-translate-y-1 motion-reduce:group-hover:translate-y-0',
+      pathD: 'M 86 28 C 56 32, 24 22, 12 6',
+      headD: 'M 7 15.5 L 11.5 4.5 L 21 10.5',
+    },
+    stacked: {
+      leftFlex: 0,
+      rightFlex: 1,
+      offsetY: -2,
+      viewBox: '0 0 52 32',
+      svgClass: 'h-7 w-11 -translate-y-1 group-hover:-translate-y-1.5 group-focus-visible:-translate-y-1.5 motion-reduce:group-hover:-translate-y-1',
+      pathD: 'M 46 25 C 26 26, 14 19, 12 5',
+      headD: 'M 6.5 11.5 L 11.8 4.2 L 17.5 11',
+    },
+  },
+};
+
+const HeroPreviewGuideCue: React.FC<{
+  variant: 'desktop' | 'stacked';
+  stage: HeroPreviewGuideStage;
+  onActivate: () => void;
+}> = ({ variant, stage, onActivate }) => {
+  const isDesktop = variant === 'desktop';
+  const spec = HERO_PREVIEW_GUIDE_STAGES[stage];
+  const layout = isDesktop ? spec.desktop : spec.stacked;
+  const pathAnimClass = stage === 'idle' ? 'quizare-hero-guide-path' : 'quizare-hero-guide-path-quick';
+  const headAnimClass = stage === 'idle' ? 'quizare-hero-guide-head' : 'quizare-hero-guide-head-quick';
+  const offsetX = isDesktop ? spec.desktop.offsetX : 0;
+  const offsetY = layout.offsetY;
+
+  const arrowSvg = (
+    <svg
+      key={`${variant}-${stage}`}
+      aria-hidden="true"
+      viewBox={layout.viewBox}
+      className={
+        'shrink-0 overflow-visible text-[#f3f1ea]/28 transition-[color,transform] duration-200 group-hover:text-[var(--quizare-accent-ink)]/75 group-focus-visible:text-[var(--quizare-accent-ink)]/80 ' +
+        layout.svgClass
+      }
+      fill="none"
+    >
+      <path
+        d={layout.pathD}
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        pathLength={100}
+        className={pathAnimClass}
+      />
+      <path
+        d={layout.headD}
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className={headAnimClass}
+      />
+    </svg>
+  );
+
+  const labelEl = (
+    <span className="whitespace-nowrap text-xs font-medium tracking-[0.01em] text-white/55 transition-colors duration-200 group-hover:text-[var(--quizare-accent-ink)] group-focus-visible:text-[var(--quizare-accent-ink)]">
+      {spec.label}
+    </span>
+  );
+
+  return (
+    <div className={isDesktop ? 'mt-9 flex min-h-[56px] w-full items-center pr-2' : 'mb-2 flex min-h-[48px] w-full items-center px-0.5 sm:px-2'}>
+      <div
+        aria-hidden="true"
+        className="transition-[flex-grow] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none"
+        style={{ flexGrow: layout.leftFlex }}
+      />
+      <button
+        type="button"
+        data-testid="hero-preview-guide-arrow"
+        data-stage={stage}
+        onClick={onActivate}
+        aria-label={spec.ariaLabel}
+        style={{ transform: `translate3d(${offsetX}px, ${offsetY}px, 0)` }}
+        className={
+          'group inline-flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-xl px-1.5 py-1 text-left transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--quizare-accent-ink)]/60 motion-reduce:transition-none ' +
+          (isDesktop ? 'gap-2.5 px-2' : spec.arrowBeforeLabel ? 'items-start' : 'items-end')
+        }
+      >
+        {spec.arrowBeforeLabel ? (
+          <>
+            {arrowSvg}
+            {labelEl}
+          </>
+        ) : (
+          <>
+            {labelEl}
+            {arrowSvg}
+          </>
+        )}
+      </button>
+      <div
+        aria-hidden="true"
+        className="transition-[flex-grow] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none"
+        style={{ flexGrow: layout.rightFlex }}
+      />
+    </div>
+  );
+};
+
 export const HomeView: React.FC = () => {
   const { quizzes, categories, registrations, leaderboardsByQuiz, navigate, currentUser, setAuthModalOpen } = useQuizare();
   const now = Date.now();
+  const [isDesktopHero, setIsDesktopHero] = useState<boolean>(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(min-width: 1024px)').matches
+      : false,
+  );
+  const [previewStage, setPreviewStage] = useState<HeroPreviewGuideStage>('idle');
+  const [previewHighlighted, setPreviewHighlighted] = useState(false);
+  const [exploreHighlighted, setExploreHighlighted] = useState(false);
+  const previewContainerRef = useRef<HTMLDivElement | null>(null);
+  const firstPreviewOptionRef = useRef<HTMLButtonElement | null>(null);
+  const nextPreviewActionRef = useRef<HTMLButtonElement | null>(null);
+  const exploreCtaRef = useRef<HTMLButtonElement | null>(null);
+  const highlightTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mql = window.matchMedia('(min-width: 1024px)');
+    const sync = () => setIsDesktopHero(mql.matches);
+    sync();
+    mql.addEventListener('change', sync);
+    return () => mql.removeEventListener('change', sync);
+  }, []);
+
+  useEffect(() => () => {
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+  }, []);
+
+  const handleGuideToPreview = () => {
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const scrollBehavior: ScrollBehavior = prefersReducedMotion ? 'auto' : 'smooth';
+
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+      highlightTimerRef.current = null;
+    }
+
+    if (previewStage === 'complete') {
+      setPreviewHighlighted(false);
+      setExploreHighlighted(true);
+      exploreCtaRef.current?.scrollIntoView({ behavior: scrollBehavior, block: 'nearest' });
+      exploreCtaRef.current?.focus({ preventScroll: true });
+      highlightTimerRef.current = window.setTimeout(() => {
+        setExploreHighlighted(false);
+        highlightTimerRef.current = null;
+      }, 650);
+      return;
+    }
+
+    previewContainerRef.current?.scrollIntoView({
+      behavior: scrollBehavior,
+      block: 'nearest',
+    });
+    setExploreHighlighted(false);
+    setPreviewHighlighted(true);
+    highlightTimerRef.current = window.setTimeout(() => {
+      setPreviewHighlighted(false);
+      highlightTimerRef.current = null;
+    }, 650);
+
+    if (previewStage === 'feedback') {
+      const nextBtn = nextPreviewActionRef.current;
+      if (nextBtn && !nextBtn.disabled) {
+        nextBtn.focus({ preventScroll: true });
+        return;
+      }
+    }
+
+    const firstOption = firstPreviewOptionRef.current;
+    if (firstOption && !firstOption.disabled) {
+      firstOption.focus({ preventScroll: true });
+      return;
+    }
+    const fallbackAction = previewContainerRef.current?.querySelector<HTMLButtonElement>(
+      '[data-testid="hero-interactive-preview"] button:not(:disabled)',
+    );
+    fallbackAction?.focus({ preventScroll: true });
+  };
 
   const registeredQuizIds = useMemo(() => {
     if (!currentUser) return new Set<string>();
@@ -404,33 +697,7 @@ export const HomeView: React.FC = () => {
           aria-hidden="true"
           className="pointer-events-none absolute -right-20 top-1/2 -z-10 h-[32rem] w-[32rem] -translate-y-1/2 rounded-full border border-white/[0.06]"
         />
-        <div className="relative mx-auto grid min-h-[380px] max-w-[1240px] items-center gap-8 px-4 py-10 sm:px-6 sm:py-12 lg:min-h-[500px] lg:grid-cols-[1.15fr_0.85fr] lg:gap-12 lg:px-10 lg:py-16">
-          <svg
-            aria-hidden="true"
-            data-testid="hero-preview-guide-arrow"
-            className="pointer-events-none absolute inset-0 z-[5] h-full w-full overflow-visible lg:hidden"
-            viewBox="0 0 1000 1000"
-            preserveAspectRatio="none"
-          >
-            <path
-              d="M 850 365 C 925 335 985 405 975 495 C 965 585 905 675 850 735 C 828 758 812 779 800 808"
-              fill="none"
-              stroke="rgba(221, 229, 222, 0.82)"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              vectorEffect="non-scaling-stroke"
-            />
-            <path
-              d="M 800 808 Q 798 785 812 765 M 800 808 Q 820 794 842 792"
-              fill="none"
-              stroke="rgba(221, 229, 222, 0.82)"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              vectorEffect="non-scaling-stroke"
-            />
-          </svg>
+        <div className="relative mx-auto grid min-h-[380px] max-w-[1240px] items-center gap-6 px-4 py-10 sm:px-6 sm:py-12 lg:min-h-[500px] lg:grid-cols-[1.15fr_0.85fr] lg:gap-12 lg:px-10 lg:py-16">
           <div className="relative z-10 max-w-2xl">
             <p className="text-xs font-semibold tracking-wide text-[var(--quizare-accent-ink)]">
               Timed professional challenges <span aria-hidden="true" className="px-1 text-white/35">·</span> Verified rankings
@@ -443,9 +710,13 @@ export const HomeView: React.FC = () => {
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <button
+                ref={exploreCtaRef}
                 type="button"
                 onClick={() => navigate('discover')}
-                className="inline-flex min-h-12 items-center gap-2 whitespace-nowrap rounded-xl bg-[var(--quizare-accent-ink)] px-6 text-sm font-bold text-[var(--quizare-brand-ink)] shadow-lg shadow-black/25 transition hover:-translate-y-0.5 hover:bg-[var(--quizare-accent-hover)]"
+                className={
+                  'inline-flex min-h-12 items-center gap-2 whitespace-nowrap rounded-xl bg-[var(--quizare-accent-ink)] px-6 text-sm font-bold text-[var(--quizare-brand-ink)] shadow-lg shadow-black/25 transition hover:-translate-y-0.5 hover:bg-[var(--quizare-accent-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--quizare-brand-deepest)] ' +
+                  (exploreHighlighted ? 'ring-2 ring-white/85 ring-offset-2 ring-offset-[var(--quizare-brand-deepest)]' : '')
+                }
               >
                 Explore challenges
                 <ArrowRight className="h-4 w-4" />
@@ -472,8 +743,22 @@ export const HomeView: React.FC = () => {
                 ))}
               </div>
             )}
+            {!featured && isDesktopHero && (
+              <HeroPreviewGuideCue
+                variant="desktop"
+                stage={previewStage}
+                onActivate={handleGuideToPreview}
+              />
+            )}
           </div>
-          <div id="quizare-live-preview" className="relative z-10 mx-auto w-full max-w-[460px] lg:ml-auto">
+          <div id="quizare-live-preview" ref={previewContainerRef} className="relative z-10 mx-auto w-full max-w-[460px] lg:ml-auto">
+            {!featured && !isDesktopHero && (
+              <HeroPreviewGuideCue
+                variant="stacked"
+                stage={previewStage}
+                onActivate={handleGuideToPreview}
+              />
+            )}
             {featured ? (
               <FeaturedQuizCard
                 quiz={featured}
@@ -490,6 +775,10 @@ export const HomeView: React.FC = () => {
                 onExploreChallenges={() => navigate('discover')}
                 onCreateChallenge={() => navigate('create')}
                 onJoin={() => setAuthModalOpen(true)}
+                onStageChange={setPreviewStage}
+                highlighted={previewHighlighted}
+                firstOptionRef={firstPreviewOptionRef}
+                nextActionRef={nextPreviewActionRef}
               />
             )}
           </div>

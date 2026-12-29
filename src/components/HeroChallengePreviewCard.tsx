@@ -7,6 +7,8 @@ import {
   selectPreviewRound,
 } from '../domain/hero-preview-quiz';
 
+export type HeroPreviewGuideStage = 'idle' | 'feedback' | 'timed' | 'complete';
+
 interface HeroChallengePreviewCardProps {
   isSignedIn: boolean;
   canCreate: boolean;
@@ -14,6 +16,11 @@ interface HeroChallengePreviewCardProps {
   onExploreChallenges: () => void;
   onCreateChallenge: () => void;
   onJoin: () => void;
+  onFirstInteraction?: () => void;
+  onStageChange?: (stage: HeroPreviewGuideStage) => void;
+  highlighted?: boolean;
+  firstOptionRef?: React.Ref<HTMLButtonElement>;
+  nextActionRef?: React.Ref<HTMLButtonElement>;
 }
 
 type PreviewPhase = 'question' | 'feedback' | 'complete';
@@ -27,6 +34,11 @@ export const HeroChallengePreviewCard: React.FC<HeroChallengePreviewCardProps> =
   onExploreChallenges,
   onCreateChallenge,
   onJoin,
+  onFirstInteraction,
+  onStageChange,
+  highlighted = false,
+  firstOptionRef,
+  nextActionRef,
 }) => {
   const [roundIndex, setRoundIndex] = useState(0);
   const [questionIndex, setQuestionIndex] = useState(0);
@@ -45,6 +57,18 @@ export const HeroChallengePreviewCard: React.FC<HeroChallengePreviewCardProps> =
   // Keep Q1 of the first visit calm until the user interacts so a timer never
   // expires while they are still reading the hero headline.
   const isTimerActive = phase === 'question' && (questionIndex > 0 || roundIndex > 0);
+  const guideStage: HeroPreviewGuideStage =
+    phase === 'complete'
+      ? 'complete'
+      : phase === 'feedback'
+        ? 'feedback'
+        : isTimerActive
+          ? 'timed'
+          : 'idle';
+
+  useEffect(() => {
+    onStageChange?.(guideStage);
+  }, [guideStage, onStageChange]);
 
   const advanceToNext = useCallback(() => {
     if (questionIndex + 1 >= totalQuestions) {
@@ -92,6 +116,7 @@ export const HeroChallengePreviewCard: React.FC<HeroChallengePreviewCardProps> =
     if (phase !== 'question' || !currentQuestion) return;
     if (startedAtRef.current === null) {
       startedAtRef.current = Date.now();
+      onFirstInteraction?.();
     }
     setSelectedIndex(optionIndex);
     setTimedOut(false);
@@ -136,7 +161,12 @@ export const HeroChallengePreviewCard: React.FC<HeroChallengePreviewCardProps> =
   return (
     <div
       data-testid="hero-interactive-preview"
-      className="relative flex min-h-[352px] flex-col justify-between overflow-hidden rounded-2xl border border-white/15 bg-[var(--quizare-brand-mid)]/95 p-5 text-white shadow-[0_24px_60px_rgba(0,0,0,0.36)] backdrop-blur-sm sm:p-6"
+      className={
+        'relative flex min-h-[352px] flex-col justify-between overflow-hidden rounded-2xl border bg-[var(--quizare-brand-mid)]/95 p-5 text-white shadow-[0_24px_60px_rgba(0,0,0,0.36)] backdrop-blur-sm transition-[border-color,box-shadow] duration-300 sm:p-6 ' +
+        (highlighted
+          ? 'border-[var(--quizare-accent-ink)]/55 ring-2 ring-[var(--quizare-accent-ink)]/45'
+          : 'border-white/15')
+      }
     >
       {/* Top progress / timer hairline */}
       <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-white/10">
@@ -218,6 +248,7 @@ export const HeroChallengePreviewCard: React.FC<HeroChallengePreviewCardProps> =
                 return (
                   <button
                     key={`${currentQuestion.id}-${index}`}
+                    ref={index === 0 ? firstOptionRef : undefined}
                     type="button"
                     disabled={locked}
                     onClick={() => handleSelectOption(index)}
@@ -276,9 +307,10 @@ export const HeroChallengePreviewCard: React.FC<HeroChallengePreviewCardProps> =
                       : `Showing summary in ${advanceSecondsLeft}s`}
                   </span>
                   <button
+                    ref={nextActionRef}
                     type="button"
                     onClick={advanceToNext}
-                    className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-lg bg-white px-3.5 py-2 text-xs font-bold text-[var(--quizare-brand-ink)] transition hover:bg-[var(--quizare-accent-hover)]"
+                    className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-lg bg-white px-3.5 py-2 text-xs font-bold text-[var(--quizare-brand-ink)] transition hover:bg-[var(--quizare-accent-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--quizare-accent-ink)]/70"
                   >
                     {questionIndex + 1 < totalQuestions ? 'Next question' : 'View summary'}
                     <ArrowRight className="h-3.5 w-3.5" />

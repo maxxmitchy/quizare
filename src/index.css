@@ -1096,6 +1096,32 @@
 @keyframes quizare-story-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 @keyframes quizare-story-progress { from { transform: scaleX(.65); } to { transform: scaleX(1); } }
 @keyframes quizare-story-stamp { from { opacity: 0; transform: scale(.82) rotate(-4deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
+@keyframes quizare-hero-guide-draw {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes quizare-hero-guide-head-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.quizare-hero-guide-path {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: quizare-hero-guide-draw 760ms cubic-bezier(0.16, 1, 0.3, 1) 180ms forwards;
+}
+.quizare-hero-guide-head {
+  opacity: 0;
+  animation: quizare-hero-guide-head-in 220ms ease-out 660ms forwards;
+}
+.quizare-hero-guide-path-quick {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: quizare-hero-guide-draw 460ms cubic-bezier(0.16, 1, 0.3, 1) 70ms forwards;
+}
+.quizare-hero-guide-head-quick {
+  opacity: 0;
+  animation: quizare-hero-guide-head-in 180ms ease-out 380ms forwards;
+}
 @media (max-width: 767px) {
   .quizare-participation-story { padding: 3.5rem 1rem; }
   .quizare-story-intro { margin-bottom: 2.25rem; text-align: left; padding-inline: .25rem; }
@@ -1131,6 +1157,8 @@
 @media (prefers-reduced-motion: reduce) {
   .quizare-story-step .quizare-story-copy, .quizare-story-step .quizare-story-demo { opacity: 1; transform: none; transition: none; }
   .quizare-story-visual *, .quizare-story-visual *::before, .quizare-story-visual *::after { animation: none !important; }
+  .quizare-hero-guide-path, .quizare-hero-guide-path-quick { stroke-dashoffset: 0; animation: none !important; }
+  .quizare-hero-guide-head, .quizare-hero-guide-head-quick { opacity: 1; animation: none !important; }
 }
 
 
