@@ -41,10 +41,21 @@ test('standalone Learn library shows a working breadcrumb back to Home', async (
 
 test('empty homepage shows interactive 3-question hero preview without duplicate empty placeholders', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  // Isolate the empty-state contract from shared emulator fixtures or live discovery data.
+  await page.route('**/v1/discovery/challenges**', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ items: [], featured: null, nextCursor: null }),
+    });
+  });
   await page.goto('/');
 
   const preview = page.getByTestId('hero-interactive-preview');
   await expect(preview).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Where professionals come together through knowledge\./i })).toHaveAttribute('id', 'quizare-hero-heading');
+  await expect(page.locator('#quizare-live-preview')).toContainText('Try the live format');
+  await expect(page.getByTestId('hero-preview-guide-arrow')).toBeVisible();
   await expect(page.getByText('The next challenge is taking shape.')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Knowledge worth engaging with.' })).toHaveCount(0);
 
