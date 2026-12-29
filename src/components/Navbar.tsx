@@ -3,6 +3,7 @@ import { LogOut, Menu, X } from 'lucide-react';
 import { BRAND_CONFIG } from '../config/brand';
 import { useQuizare, type AppView } from '../services/QuizareContext';
 import { canAccessProtectedView } from '../domain/view-access';
+import { QuizareLogoMark } from './QuizareLogoMark';
 
 function getShortDisplayName(displayName: string): string {
   const parts = displayName.trim().split(/\s+/).filter(Boolean);
@@ -74,13 +75,14 @@ export const Navbar: React.FC = () => {
   return (
     <header className="sticky top-0 z-40 ui-nav-header border-b">
       <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-5 px-4 py-3 sm:px-6">
-        {/* Zone 1: Single-element Brand wordmark */}
+        {/* Zone 1: Brand mark & wordmark */}
         <button
           type="button"
           onClick={() => handleNav('home')}
-          className="font-display text-lg font-bold tracking-tight ui-nav-wordmark whitespace-nowrap shrink-0 rounded"
+          className="inline-flex items-center gap-2 font-display text-lg font-bold tracking-tight ui-nav-wordmark whitespace-nowrap shrink-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--quizare-accent-strong)]/60"
         >
-          {BRAND_CONFIG.appName}
+          <QuizareLogoMark className="h-7 w-7 shrink-0" />
+          <span>{BRAND_CONFIG.appName}</span>
         </button>
 
         {/* Zone 2: 5 concise single-line text navigation links */}

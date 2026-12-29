@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { KeyRound, LogOut, Moon, Shield, Sun, X } from 'lucide-react';
 import { useQuizare } from '../services/QuizareContext';
 import { BRAND_CONFIG } from '../config/brand';
+import { QuizareLogoMark } from './QuizareLogoMark';
 
 export const AuthModal: React.FC = () => {
   const {
@@ -136,13 +137,16 @@ export const AuthModal: React.FC = () => {
     >
       <div className="ui-dialog">
         <div className="flex items-start justify-between gap-4 border-b border-neutral-200 pb-4 dark:border-neutral-800">
-          <div>
-            <h2 id="auth-modal-title" className="font-display text-lg font-semibold text-neutral-950 dark:text-white">
-              {currentUser ? 'Account & Session' : `Sign in to ${BRAND_CONFIG.appName}`}
-            </h2>
-            <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
-              Secure account access
-            </p>
+          <div className="flex items-center gap-2.5">
+            <QuizareLogoMark className="h-7 w-7 shrink-0" />
+            <div>
+              <h2 id="auth-modal-title" className="font-display text-lg font-semibold text-neutral-950 dark:text-white">
+                {currentUser ? 'Account & Session' : `Sign in to ${BRAND_CONFIG.appName}`}
+              </h2>
+              <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
+                Secure account access
+              </p>
+            </div>
           </div>
           <button
             type="button"

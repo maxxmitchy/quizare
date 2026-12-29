@@ -13,6 +13,7 @@ import {
 } from '../domain/challenge-presentation';
 import { canAccessProtectedView } from '../domain/view-access';
 import { HeroChallengePreviewCard, type HeroPreviewGuideStage } from './HeroChallengePreviewCard';
+import { QuizareLogoMark } from './QuizareLogoMark';
 
 const ChallengeArt: React.FC<{ quiz?: Quiz }> = ({ quiz }) => {
   if (quiz?.coverImage) {
@@ -222,7 +223,7 @@ const ExplainerVisual: React.FC<{ kind: ExplainerKind }> = ({ kind }) => {
   return (
     <div className="quizare-story-visual quizare-story-progress" aria-hidden="true">
       <div className="quizare-story-windowbar"><i/><i/><i/><span>YOUR PARTICIPATION</span></div>
-      <div className="quizare-story-profile"><div className="quizare-story-avatar">Q</div><div><b>Learning in motion</b><small>Your progress, over time</small></div></div>
+      <div className="quizare-story-profile"><div className="quizare-story-avatar"><QuizareLogoMark className="h-6 w-6" tone="dark-surface" /></div><div><b>Learning in motion</b><small>Your progress, over time</small></div></div>
       <div className="quizare-story-milestone"><span className="quizare-story-medal">✦</span><div><b>Consistent participant</b><small>Milestone earned</small></div><span className="quizare-story-earned">EARNED</span></div>
       <div className="quizare-story-progress-track"><span/></div>
       <div className="quizare-story-progress-caption"><span>Participation record</span><b>Growing with every challenge</b></div>

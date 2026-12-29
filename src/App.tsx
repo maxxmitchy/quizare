@@ -6,6 +6,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { Navbar } from './components/Navbar';
 import { LearnStudioPanel } from './components/LearnStudioPanel';
 import { AuthModal } from './components/AuthModal';
+import { QuizareLogoMark } from './components/QuizareLogoMark';
 import { canAccessProtectedView, PROTECTED_APP_VIEWS, type ProtectedAppView } from './domain/view-access';
 import { hasAdminRole } from './domain/auth-claims';
 const LearningView = React.lazy(() => import('./components/upshift/LearnView').then((module) => ({ default: module.LearnView })));
@@ -131,7 +132,8 @@ const QuizareShell: React.FC = () => {
         <footer className="border-t border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#090A0D]">
           <div className="mx-auto flex max-w-[1200px] flex-col sm:flex-row items-start sm:items-center justify-between gap-4 px-4 py-6 sm:px-6 text-xs text-neutral-500 dark:text-neutral-400">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="font-display font-semibold text-neutral-900 dark:text-white">
+              <span className="inline-flex items-center gap-1.5 font-display font-semibold text-neutral-900 dark:text-white">
+                <QuizareLogoMark className="h-5 w-5 shrink-0" />
                 {BRAND_CONFIG.appName}
               </span>
               <span aria-hidden="true">·</span>
