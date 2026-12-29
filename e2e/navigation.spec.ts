@@ -53,6 +53,9 @@ test('empty homepage shows interactive 3-question hero preview without duplicate
 
   const preview = page.getByTestId('hero-interactive-preview');
   await expect(preview).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Where professionals come together through knowledge\./i })).toHaveAttribute('id', 'quizare-hero-heading');
+  await expect(page.locator('#quizare-live-preview')).toContainText('Try the live format');
+  await expect(page.getByTestId('hero-preview-guide-arrow')).toBeVisible();
   await expect(page.getByText('The next challenge is taking shape.')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Knowledge worth engaging with.' })).toHaveCount(0);
 
